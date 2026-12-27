@@ -77,6 +77,13 @@ export default function Navbar() {
             <span className="text-foreground/35">03</span>
             <span>Credentials</span>
           </a>
+          <a
+            href="#journal"
+            className="text-xs font-mono text-foreground/65 hover:text-foreground transition-colors flex items-center gap-1.5"
+          >
+            <span className="text-foreground/35">04</span>
+            <span>Journal</span>
+          </a>
         </nav>
 
         {/* Actions */}
@@ -145,6 +152,14 @@ export default function Navbar() {
             className="flex items-center justify-between py-2.5 px-2 rounded-md text-xs font-mono text-foreground/80 hover:text-foreground hover:bg-[var(--card-bg)] transition-colors"
           >
             <span>03 / Verified Credentials</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-foreground/40" />
+          </a>
+          <a
+            href="#journal"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center justify-between py-2.5 px-2 rounded-md text-xs font-mono text-foreground/80 hover:text-foreground hover:bg-[var(--card-bg)] transition-colors"
+          >
+            <span>04 / Beyond Code &amp; Travels</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-foreground/40" />
           </a>
 

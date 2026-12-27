@@ -6,6 +6,7 @@ import ExperienceTimeline from "@/components/timeline/ExperienceTimeline";
 import ProjectCarousel from "@/components/projects/ProjectCarousel";
 import TechMarquee from "@/components/marquee/TechMarquee";
 import Certificates from "@/components/certificates/Certificates";
+import VisualJournal from "@/components/journal/VisualJournal";
 
 export default function Home() {
   return (
@@ -16,6 +17,7 @@ export default function Home() {
       <TechMarquee />
       <ExperienceTimeline />
       <Certificates />
+      <VisualJournal />
 
       {/* Architectural Editorial Footer */}
       <footer className="w-full py-12 sm:py-16 px-4 sm:px-6 md:px-12 border-t border-[var(--card-border)] bg-[var(--deep-dark)]">
@@ -70,6 +72,12 @@ export default function Home() {
                 className="text-foreground/70 hover:text-foreground transition-colors"
               >
                 03 / Verified Credentials
+              </a>
+              <a
+                href="#journal"
+                className="text-foreground/70 hover:text-foreground transition-colors"
+              >
+                04 / Beyond Code &amp; Travels
               </a>
             </div>
 
