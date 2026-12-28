@@ -24,7 +24,17 @@ export default function RoomSection({ project, as = "h2", id, children, quiet }:
           {children ?? <p className="room-line">{line}</p>}
           {!quiet && (
             <>
-              <p className="room-hint">{hint}</p>
+              <p className="room-hint">
+                {hint.startsWith("Click ") ? (
+                  <>
+                    <span className="with-mouse">Click</span>
+                    <span className="with-touch">Tap</span>
+                    {hint.slice("Click".length)}
+                  </>
+                ) : (
+                  hint
+                )}
+              </p>
               <RoomAnswer room={letter} />
             </>
           )}

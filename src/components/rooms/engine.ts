@@ -127,9 +127,9 @@ function lampFill(g: CanvasRenderingContext2D, scene: Scene, colour: Rgb, own = 
   return fill;
 }
 
+/** Leaves the shape open: a fill closes it anyway, and closePath is very slow in a path with many shapes. */
 function trace(g: CanvasRenderingContext2D, shape: Shape) {
   shape.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.closePath();
 }
 
 /* Shapes ready to draw, already moved to where they stand */
@@ -231,6 +231,7 @@ function paintFaces(g: CanvasRenderingContext2D, faces: Face[]) {
     g.strokeStyle = fill;
     g.beginPath();
     trace(g, path);
+    g.closePath();
     g.fill();
     g.stroke();
   }
@@ -467,6 +468,7 @@ function paintCorners(g: CanvasRenderingContext2D, scene: Scene, inside: Shape) 
     g.lineWidth = width * scale;
     g.beginPath();
     trace(g, inside.map((point) => scene.lens.toScreen(point)));
+    g.closePath();
     g.stroke();
   }
 }
@@ -528,7 +530,7 @@ function drawBlocks(g: CanvasRenderingContext2D, scene: Scene) {
         if (!visible(edge, lens)) continue;
         const path = upright(lens, edge, 0, block.height);
         const at = (point: Point, corner: Point) =>
-          under(mix(shade, lit, smooth(facing(point, edge.out, lamp) * 1.45)), lightAt(scene, corner));
+          under(mix(shade, lit, smooth(facing(point, edge.out, lamp) * 1.45)), mix(lightAt(scene, corner), ROOM_LIGHT, night * 0.4));
         faces.push({
           far: distance(edge.middle, [lens.x, lens.y]),
           path,
@@ -541,7 +543,7 @@ function drawBlocks(g: CanvasRenderingContext2D, scene: Scene) {
   paintFaces(g, faces);
 
   for (const { shapes, strength } of scene.blocks) {
-    g.fillStyle = lampFill(g, scene, mix(scene.ground, mix(WALL_TOP, WALL_TOP_NIGHT, night * 0.3), strength));
+    g.fillStyle = lampFill(g, scene, mix(scene.ground, mix(WALL_TOP, WALL_TOP_NIGHT, night * 0.3), strength), night * 0.55);
     g.beginPath();
     for (const shape of shapes) trace(g, shape);
     g.fill();

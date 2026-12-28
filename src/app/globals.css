@@ -457,13 +457,15 @@ html:not([data-stage]) .showing {
 /* Headings as standing blocks */
 
 .block-word > span > span {
+  /* A long word gets smaller until it fits on the screen. */
+  --size: min(var(--cap), (100vw - 2 * var(--edge)) / (var(--letters) + 0.4));
   display: inline-block;
-  width: calc(var(--cap) * var(--letters));
-  height: var(--cap);
-  margin: 0 calc(var(--cap) * 0.34) calc(var(--cap) * 0.34) 0;
-  font-size: calc(var(--cap) * 1.32);
+  width: calc(var(--size) * var(--letters));
+  height: var(--size);
+  margin: 0 calc(var(--size) * 0.34) calc(var(--size) * 0.34) 0;
+  font-size: calc(var(--size) * 1.32);
   font-weight: 800;
-  line-height: calc(var(--cap) * 1.02);
+  line-height: calc(var(--size) * 1.02);
   letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
@@ -592,7 +594,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   .wide-only { display: none; }
 
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(55svh, 1fr) auto;
     gap: 0.75rem;
     padding-bottom: 1.5rem;
@@ -603,10 +605,15 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   .hero-text > * + * { margin-top: 0.7rem; }
 
   .room-pin {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 0.5rem;
     padding-bottom: 1.5rem;
+  }
+
+  html[data-stage] .showing {
+    margin-top: -28vh;
+    margin-top: -28svh;
   }
 
   .room-frame { order: -1; }
@@ -627,6 +634,22 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   *,
   ::before,
   ::after { transition: none !important; }
+}
+
+/* Without JavaScript there are no rooms, so their empty space goes too. */
+
+@media (scripting: none) {
+  .light-switch, .last-one, .room-frame, .room-hint, .room-answer, .hero-hint { display: none; }
+  .room, .room[data-short] { height: auto; }
+  .room-pin { position: static; height: auto; padding-block: 6rem 3rem; }
+  .evening { min-height: 0; padding-block: 5rem; }
+
+  .name-still {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  }
 }
 
 /* A project's own page */

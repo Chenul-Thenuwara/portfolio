@@ -463,7 +463,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   /* Headings and pictures */
 
   /** The text next to a room makes way for the picture that opens out of the room. */
-  const captionLeft = ({ to }: Shot) => (calm.matches ? 1 : 1 - clamp((scroll - to - screen * 0.12) / (screen * 0.3)));
+  const captionLeft = ({ to }: Shot) => {
+    const [start, length] = width <= 760 ? [0.02, 0.2] : [0.12, 0.3];
+    return 1 - clamp((scroll - to - screen * start) / (screen * length));
+  };
 
   function standingBlocks(state: RoomState, strength: number): Block[] {
     const blocks: Block[] = [];
