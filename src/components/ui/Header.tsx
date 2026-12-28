@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ComponentProps } from "react";
 import { projects } from "@/data/projects";
 import { ROOMS } from "@/components/rooms/letters";
 import { getRoomState, usePlace } from "@/components/rooms/state";
@@ -19,6 +21,14 @@ const letters = projects.map(({ slug, name, letter }) => {
   };
 });
 
+/**
+ * A link to a part of the home page. On the home page it is a plain link:
+ * a Next.js link does nothing when its # is already in the address.
+ */
+function Jump({ to, ...rest }: { to: string } & Omit<ComponentProps<"a">, "href">) {
+  return usePathname() === "/" ? <a href={`#${to}`} {...rest} /> : <Link href={`/#${to}`} {...rest} />;
+}
+
 /** The small name in the corner is the menu: one letter for each project. */
 export default function Header() {
   const place = usePlace();
@@ -26,19 +36,19 @@ export default function Header() {
     <header className="site-header">
       <nav aria-label="Projects" className="letter-menu" data-inside={place ?? undefined}>
         {letters.map(({ slug, name, letter, width, path }) => (
-          <Link key={slug} href={`/#${slug}`} aria-label={name} aria-current={place === letter ? "true" : undefined}>
+          <Jump key={slug} to={slug} aria-label={name} aria-current={place === letter ? "true" : undefined}>
             <svg viewBox={`0 0 ${width.toFixed(2)} 10`} aria-hidden="true">
               <path d={path} />
             </svg>
             <span className="letter-name" aria-hidden="true">
               {name}
             </span>
-          </Link>
+          </Jump>
         ))}
       </nav>
       <nav aria-label="Pages" className="site-links">
-        <Link href="/#work">Work</Link>
-        <Link href="/#study">Study</Link>
+        <Jump to="work">Work</Jump>
+        <Jump to="study">Study</Jump>
         <a className="wide-only" href="https://github.com/Chenul-Thenuwara">
           GitHub
         </a>
