@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import RoomSection from "@/components/rooms/RoomSection";
 import Slab from "@/components/rooms/Slab";
+import Viewer from "@/components/ui/Viewer";
 import { findProject, projects } from "@/data/projects";
 import type { Picture } from "@/types/project";
 
@@ -46,7 +47,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
       <RoomSection project={project} as="h1" />
       <article className="on-ground" data-shot="ground" data-room={letter}>
         <div className="project-lead">
-          <Slab picture={lead} opens={letter} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
+          <Slab picture={lead} opens={letter} larger height={34} sizes="(max-width: 760px) 92vw, 1100px" />
         </div>
         <div className="project-intro">
           <div>
@@ -92,6 +93,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
           <Link href="/">Back to the whole name</Link>
         </p>
       </RoomSection>
+      <Viewer room={letter} />
     </main>
   );
 }
@@ -101,7 +103,7 @@ function Gallery({ pictures }: { pictures: Picture[] }) {
   return (
     <div className="gallery">
       {pictures.map((picture) => (
-        <Slab key={picture.src.src} picture={picture} height={22} sizes="(max-width: 760px) 92vw, 620px" />
+        <Slab key={picture.src.src} picture={picture} larger height={22} sizes="(max-width: 760px) 92vw, 620px" />
       ))}
     </div>
   );

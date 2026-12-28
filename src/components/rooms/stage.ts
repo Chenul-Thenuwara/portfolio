@@ -96,6 +96,8 @@ interface Picture {
   height: number;
   radius: number;
   opens: RoomId | null;
+  /** From 0 to 1: a picture that is also a link comes up a little under the pointer. */
+  lift: number;
 }
 
 let lens = new Lens(0, 0, 0, 0, 1000, 20);
@@ -257,6 +259,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       height: Number(slot.dataset.slab) || 24,
       radius: Number(slot.dataset.radius) || 0,
       opens: (slot.dataset.opens as RoomId) ?? null,
+      lift: 0,
     }));
     sight.disconnect();
     seen.clear();
@@ -444,6 +447,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const dt = Math.min(0.05, (now - last) / 1000);
     checkPace(now - last);
     last = now;
+    // A picture covers the whole screen.
+    if (document.querySelector("dialog[open]")) return;
     if (stale || canvas.clientWidth !== width || canvas.clientHeight !== height || window.innerHeight !== screen) measure();
 
     const position = window.scrollY;
@@ -493,14 +498,18 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       lastLight = now;
     }
 
+    const glide = (from: number, to: number) => (Math.abs(to - from) < 0.01 ? to : lerp(from, to, 1 - Math.exp(-dt * 9)));
     turn = look.turn;
     const focal = unit * 12.4;
     lens = new Lens(look.x, look.y, look.cx, look.cy, focal, focal / look.scale + REFERENCE_WALL);
 
     ROOM_IDS.forEach((id, i) => {
       const over = document.querySelector(`[data-spot="letter-${id}"]:is(:hover, :focus)`) ? 1 : 0;
-      lifts[i] = Math.abs(over - lifts[i]) < 0.01 ? over : lerp(lifts[i], over, 1 - Math.exp(-dt * 9));
+      lifts[i] = glide(lifts[i], over);
     });
+    for (const picture of pictures) {
+      picture.lift = glide(picture.lift, picture.face.matches("a:is(:hover, :focus-visible)") ? 1 : 0);
+    }
 
     const state = getRoomState();
     for (const shot of shots) {
@@ -606,7 +615,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       if (open === 0 || y > screen + 140 || y + h < -140) continue;
       blocks.push({
         strength,
-        height: Math.max(1, picture.height * open * strength),
+        height: Math.max(1, picture.height * (1 + picture.lift * 0.7) * open * strength),
         shapes: [roundedBox(x + w / 2, y + h / 2, w, h, radius)],
       });
     }
@@ -628,7 +637,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }
     slot.dataset.open = "no";
     if (t <= 0) {
-      face.style.cssText = "opacity:0";
+      face.style.cssText = "opacity:0;pointer-events:none";
       return { ...rest, open: 0 };
     }
 

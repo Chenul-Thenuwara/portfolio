@@ -69,7 +69,7 @@ function Showing({ project }: { project: Project }) {
   const { slug, name, kind, letter, lead, summary } = project;
   return (
     <section className="showing" data-shot="floor" data-room={letter} aria-label={`${name}, pictures and text`}>
-      <Slab picture={lead} opens={letter} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
+      <Slab picture={lead} opens={letter} to={`/projects/${slug}`} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
       <div className="showing-text">
         <h3>{kind}</h3>
         <p>{summary}</p>
