@@ -83,7 +83,7 @@ function Showing({ project }: { project: Project }) {
         opens={letter}
         to={`/projects/${slug}`}
         height={34}
-        sizes={shapeOf(lead) === "tall" ? "(max-width: 440px) 72vw, 320px" : "(max-width: 760px) 92vw, 1100px"}
+        sizes={shapeOf(lead) === "tall" ? "(max-width: 440px) 72vw, 320px" : "(max-width: 760px) 92vw, (max-width: 2000px) 1100px, 1530px"}
       />
       <div className="showing-text" data-text>
         <h3>{kind}</h3>
@@ -118,14 +118,17 @@ function WholeName() {
 
 function Others() {
   return (
-    <section className="block two-up" aria-label="Two more projects">
-      {otherProjects.map(({ name, text, built }) => (
-        <article key={name}>
-          <h2>{name}</h2>
-          <p>{text}</p>
-          <p className="small">{built}</p>
-        </article>
-      ))}
+    <section className="block" id="more">
+      <BlockWord>More</BlockWord>
+      <div className="two-up">
+        {otherProjects.map(({ name, text, built }) => (
+          <article key={name}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+            <p className="small">{built}</p>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
@@ -136,7 +139,7 @@ function About() {
       <Slab
         picture={{ src: portrait, alt: "Chenul in a black suit and sunglasses on a balcony at university" }}
         height={40}
-        sizes="(max-width: 760px) 80vw, 420px"
+        sizes="(max-width: 760px) 80vw, (max-width: 2000px) 420px, 520px"
       />
       <div>
         <BlockWord>Hello</BlockWord>
@@ -221,7 +224,7 @@ function Volunteering() {
             caption: "The FOSS Community in March 2025. Photo by Oshan.",
           }}
           height={34}
-          sizes="(max-width: 760px) 92vw, 760px"
+          sizes="(max-width: 760px) 92vw, (max-width: 2000px) 760px, 1080px"
         />
         <div>
           <p>

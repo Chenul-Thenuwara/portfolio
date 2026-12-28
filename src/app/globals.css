@@ -26,8 +26,10 @@ html[data-lights="off"] {
   color-scheme: dark;
 }
 
+/* On very wide screens the text grows along with the rooms. */
 html {
   background: var(--day);
+  font-size: clamp(100%, 40% + 0.5vw, 140%);
 }
 
 body {
@@ -111,6 +113,11 @@ html[data-flying] :is(main, .site-footer) {
 
 .room, .showing, .evening, .on-ground {
   color: var(--ink);
+}
+
+/* When the room throws its shadow on the text, the text keeps some light of its own. */
+html[data-lights="on"][data-stage] .room:not([data-room="C"], [data-room="N"]) [data-text] > :not(.block-word) {
+  text-shadow: 0 0 0.25em var(--ground), 0 0 0.5em var(--ground), 0 0 0.9em var(--ground);
 }
 
 html:not([data-stage]) :is(.room, .on-ground) { background: var(--ground); }
@@ -635,6 +642,7 @@ html[data-stage] .block-word { color: transparent; }
 
 @media (forced-colors: active) {
   html[data-stage] .block-word { color: CanvasText; }
+  .site-header { background: Canvas; }
 }
 
 /* Pictures */
@@ -686,7 +694,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   gap: 3rem clamp(2rem, 7vw, 7rem);
 }
 
-.two-up h2 { font-size: 1.9rem; margin-bottom: 0.7rem; }
+.two-up h3 { font-size: 1.9rem; margin-bottom: 0.7rem; }
 
 .small {
   margin-top: 0.7rem;
@@ -808,9 +816,9 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   ::after { transition: none !important; }
 }
 
-/* Without JavaScript there are no rooms, so their empty space goes too. */
+/* On paper and without JavaScript there are no rooms, so their empty space goes too. */
 
-@media (scripting: none) {
+@media print, (scripting: none) {
   .room-side, .room-hint, .room-answer, .hero-hint { display: none; }
   .room, .room[data-place] { height: auto; }
   .room-pin, .room[data-place="start"] .room-pin { position: static; height: auto; min-height: 0; padding-block: 6rem 3rem; }
@@ -1010,3 +1018,21 @@ html[data-lights="off"] .viewer { background: color-mix(in srgb, var(--ground) 2
 }
 
 .lost .block-word { --cap: clamp(6rem, 18vw, 15rem); }
+
+/* On paper: dark text on white, whatever the room looks like on the screen. */
+
+@media print {
+  html { background: none; }
+  * { color: #000 !important; text-shadow: none !important; }
+  .stage, .skip, .site-header, .spot, .name-frame, .room[data-place="next"] { display: none; }
+  [data-text], .slab-slot > * { opacity: 1 !important; transform: none !important; }
+
+  .hero { grid-template: none; min-height: 0; }
+  .room-pin, .room[data-place="start"] .room-pin, .evening .hero { padding-block: 2rem 1rem; }
+  html[data-stage] .showing { margin-top: 0; }
+  .story { display: block; }
+  .story h2 { margin-bottom: 1rem; }
+  .site-footer { padding-block: 2rem 0; }
+  .project, .slab, .entries > li, .two-up > article { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+}

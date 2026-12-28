@@ -75,7 +75,7 @@ export default function Gallery({ pictures, width = WIDE }: { pictures: Picture[
                 picture={picture}
                 larger
                 height={22}
-                sizes={`(max-width: 760px) ${phone.get(picture)}, min(${share}vw, ${largest}px)`}
+                sizes={`(max-width: 760px) ${phone.get(picture)}, (max-width: 2000px) min(${share}vw, ${largest}px), ${Math.ceil(largest * 1.4)}px`}
               />
             );
           })}

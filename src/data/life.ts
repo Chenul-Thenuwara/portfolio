@@ -4,7 +4,7 @@ export const jobs = [
     role: "Associate Software Engineer",
     place: "Anunine Holdings, Dehiwala",
     when: "Since October 2026",
-    text: "I look after the IT portal I built here and work on the other systems the group's companies use.",
+    text: "I look after the IT portal I built here and work on the other systems the group’s companies use.",
   },
   {
     role: "IT Intern",
@@ -39,9 +39,9 @@ export const courses = [
     place: "Cisco Networking Academy, SLIIT City Uni",
     when: "2022 to 2023",
   },
+  { title: "A/L in Engineering Technology", place: "D. S. Senanayake College", when: "2022" },
   { title: "Diploma in Network Engineering with Security", place: "NextGen Campus", when: "2021" },
   { title: "Certificate in Cyber Security and Networking", place: "NextGen Campus", when: "2021" },
-  { title: "A/L in Engineering Technology", place: "D. S. Senanayake College", when: "2022" },
 ];
 
 export const volunteering = [

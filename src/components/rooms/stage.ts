@@ -167,6 +167,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let width = 0;
   let height = 0;
   let screen = 0;
+  let barHeight = 64;
   let ratio = 1;
   let unit = 60;
   let stale = true;
@@ -224,6 +225,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     screen = window.innerHeight;
+    barHeight = document.querySelector<HTMLElement>(".site-header")?.offsetHeight ?? 64;
     ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5e6 / Math.max(1, width * height)));
     if (slow) ratio = Math.max(Math.min(ratio, 1), ratio * 0.75);
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -288,7 +290,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }));
     sight.disconnect();
     seen.clear();
-    for (const element of all(`main :is(${TEXT}, img)`)) sight.observe(element);
+    for (const element of all(`:is(main, .site-footer) :is(${TEXT}, img)`)) sight.observe(element);
 
     area = streets();
     const most = (width <= 760 ? 56 : 110) * (slow ? 0.6 : 1);
@@ -329,7 +331,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   function textOnGround(): Area[] {
     // A person is about this tall from above, so nobody hangs over the edge of the text.
     const pad = Math.max(20, lens.scale() * 0.75);
-    const bar = { left: 0, right: width, top: -400, bottom: 62 };
+    const bar = { left: 0, right: width, top: -400, bottom: barHeight };
     const boxes = [...seen].filter((element) => element.tagName !== "IMG").map((text) => text.getBoundingClientRect());
     return [bar, ...boxes].map((box) => {
       const [left, top] = lens.toWorld([box.left - pad, box.top - pad]);
