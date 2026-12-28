@@ -197,40 +197,6 @@ html[data-bar="light"] .site-header { color: var(--light-ink); }
   text-decoration-color: transparent;
 }
 
-.light-switch {
-  --w: 1.55rem;
-  position: relative;
-  flex: none;
-  width: calc(var(--w) * 1.35);
-  height: calc(var(--w) * 1.75);
-  border-radius: calc(var(--w) * 0.16);
-  background: linear-gradient(#fdfdfd, #e3e6ec);
-  box-shadow: 0 1px 2px rgb(20 26 64 / 0.35), 0 5px 10px rgb(20 26 64 / 0.22);
-  cursor: pointer;
-}
-
-.light-switch::before {
-  content: "";
-  position: absolute;
-  inset: -0.4rem;
-}
-
-.light-switch[data-size="large"] {
-  --w: 4.4rem;
-}
-
-.light-switch span {
-  position: absolute;
-  inset: 14% 24%;
-  border-radius: calc(var(--w) * 0.07);
-  background: linear-gradient(#c3c9d6 0 6%, #dfe3eb 6% 50%, #ffffff 50% 94%, #aab2c4 94%);
-  box-shadow: 0 0 0 1px rgb(20 26 64 / 0.2);
-}
-
-.light-switch[aria-checked="false"] span {
-  background: linear-gradient(#ffffff 0 6%, #f4f6fa 6% 50%, #b9c0d0 50% 94%, #8d96ad 94%);
-}
-
 /* First and last screen: the whole name */
 
 .hero {
@@ -569,21 +535,14 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 .volunteering li b { display: block; }
 
 .site-footer {
-  display: grid;
-  justify-items: center;
-  gap: 2rem;
   padding: clamp(6rem, 20vh, 12rem) var(--edge) 3rem;
-  text-align: center;
 }
-
-.last-one { font-size: clamp(1.4rem, 2.4vw, 2rem); font-weight: 650; }
 
 .footer-links {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.4rem 1.6rem;
-  margin-top: 4rem;
 }
 
 /* Narrow screens */
@@ -639,7 +598,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 /* Without JavaScript there are no rooms, so their empty space goes too. */
 
 @media (scripting: none) {
-  .light-switch, .last-one, .room-frame, .room-hint, .room-answer, .hero-hint { display: none; }
+  .room-frame, .room-hint, .room-answer, .hero-hint { display: none; }
   .room, .room[data-short] { height: auto; }
   .room-pin { position: static; height: auto; padding-block: 6rem 3rem; }
   .evening { min-height: 0; padding-block: 5rem; }

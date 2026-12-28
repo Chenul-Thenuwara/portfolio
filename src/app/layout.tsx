@@ -47,9 +47,9 @@ const schema = {
   ],
 };
 
-/** Sets the lights before the first paint: the saved choice, or else what the device prefers. */
-const lights = `(function(d){var s=null;try{s=localStorage.getItem("portfolio-theme")}catch(e){}
-d.dataset.lights=(s?s==="dark":matchMedia("(prefers-color-scheme: dark)").matches)?"off":"on"})(document.documentElement)`;
+/** Day or night, as the device prefers. Set before the first paint, and again when the device changes. */
+const lights = `(function(d,m){function set(){d.dataset.lights=m.matches?"off":"on"}
+set();m.addEventListener("change",set)})(document.documentElement,matchMedia("(prefers-color-scheme: dark)"))`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

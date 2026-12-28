@@ -4,7 +4,6 @@ import Link from "next/link";
 import { projects } from "@/data/projects";
 import { ROOMS } from "@/components/rooms/letters";
 import { getRoomState, usePlace } from "@/components/rooms/state";
-import LightSwitch from "./LightSwitch";
 
 const start = getRoomState();
 const letters = projects.map(({ slug, name, letter }) => {
@@ -47,7 +46,6 @@ export default function Header() {
           LinkedIn
         </a>
       </nav>
-      <LightSwitch />
     </header>
   );
 }
