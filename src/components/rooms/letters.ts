@@ -213,7 +213,7 @@ const home: Solid[] = [
   ...plant(1.66, 2.6, 0.8),
 ];
 
-/* E, the office with one desk for each company */
+/* E, the office */
 
 const DESKS: readonly Point[] = [
   [-2.1, -3.86], [-0.1, -3.86], [1.9, -3.86],

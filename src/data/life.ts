@@ -4,7 +4,7 @@ export const jobs = [
     role: "Associate Software Engineer",
     place: "Anunine Holdings, Dehiwala",
     when: "Since October 2026",
-    text: "I look after the IT portal I built here and work on the other systems the group’s companies use.",
+    text: "I look after the IT portal I built here and work on the company’s other systems.",
   },
   {
     role: "IT Intern",

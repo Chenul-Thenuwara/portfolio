@@ -43,9 +43,9 @@ function Hero() {
       <div className="hero-text" data-text>
         <h1>Chenul Thenuwara</h1>
         <p>
-          I&rsquo;m a software engineer in Sri Lanka. I work at Anunine Holdings, where I built the system ten companies
-          use to ask for IT help and keep track of their equipment. I finished my software engineering degree in December
-          2026 with First Class Honours.
+          I&rsquo;m a software engineer in Sri Lanka. I work at Anunine Holdings, where I built the system we use to ask
+          for IT help and keep track of equipment. I finished my software engineering degree in December 2026 with First
+          Class Honours.
         </p>
         <p className="hero-hint">
           Each letter is something I made. <span className="with-mouse">Your mouse is the lamp, and people follow it.</span>

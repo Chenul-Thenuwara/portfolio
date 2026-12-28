@@ -287,8 +287,8 @@ export const projects: Project[] = [
     slug: "it-portal",
     name: "IT portal",
     letter: "E",
-    kind: "IT help desk for ten companies",
-    line: "E is for everything that breaks in ten companies.",
+    kind: "Help desk and equipment",
+    line: "E is for everything that breaks at work.",
     hint: "Click a red laptop to fix it.",
     summary:
       "The system people at Anunine Holdings use when something breaks or they need new equipment. I’m its only developer, from the first list of requirements to the rollout.",
@@ -302,7 +302,7 @@ export const projects: Project[] = [
       {
         title: "What it’s for",
         text: [
-          "Anunine Holdings is a group of ten companies with one IT team. Someone whose laptop won’t start opens a ticket here, sees when it should be fixed, and can rate the help afterwards. Someone who needs a new laptop asks for it in the same place.",
+          "Everybody at Anunine Holdings goes to the same IT team for help. Someone whose laptop won’t start opens a ticket here, sees when it should be fixed, and can rate the help afterwards. Someone who needs a new laptop asks for it in the same place.",
           "The clock on every ticket only runs during working hours, so a problem reported on Friday evening isn’t late by Saturday morning.",
         ],
         pictures: [

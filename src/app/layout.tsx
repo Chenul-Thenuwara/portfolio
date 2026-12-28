@@ -9,7 +9,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: 
 
 const url = "https://www.chenul-thenuwara.tech";
 const description =
-  "Software engineer in Sri Lanka. I build web, desktop and mobile apps, from an IT portal for ten companies to a bedside clock for Android.";
+  "Software engineer in Sri Lanka. I build web, desktop and mobile apps, from an IT help desk to a bedside clock for Android.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
