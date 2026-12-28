@@ -853,22 +853,25 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 .story p + p { margin-top: 1rem; }
 
 .gallery {
-  display: flex;
+  display: grid;
   grid-column: 1 / -1;
-  flex-wrap: wrap;
-  gap: 3.2rem 2.8rem;
+  gap: 3.2rem;
   margin-top: 1.6rem;
 }
 
-.gallery .slab {
-  flex: var(--ratio) 1 min(var(--ratio) * 17rem, 30rem);
-  width: auto;
-  max-width: calc(var(--ratio) * 40rem);
+/* The widths follow the shapes, so all pictures of a row have the same height. */
+.gallery-row {
+  --gap: 2.8rem;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  width: min(100%, min(34rem, 80vh) * var(--sum) + var(--gaps) * var(--gap));
 }
 
-.gallery .slab[data-shape="tall"] {
-  flex: 0 1 15rem;
-  max-width: none;
+.gallery .slab {
+  flex: var(--ratio) 1 0;
+  width: auto;
+  min-width: 0;
 }
 
 .credits {
@@ -878,7 +881,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 }
 
 /* An upright first picture stands next to the first part of the text, on the side of its room. */
-@media (min-width: 761px) {
+@media (min-width: 1000px) {
   .on-ground:has(> .slab[data-shape="tall"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -896,9 +899,11 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 
 @media (max-width: 760px) {
   .story { grid-template-columns: minmax(0, 1fr); }
-  .gallery { gap: 2.4rem 1.4rem; }
-  .gallery .slab[data-shape="wide"] { flex-basis: 100%; }
-  .gallery .slab[data-shape="tall"] { flex-basis: calc(50% - 0.7rem); }
+  .gallery { display: flex; flex-wrap: wrap; gap: 2.4rem 1.4rem; }
+  .gallery-row { display: contents; }
+  .gallery .slab { flex: 1 0 100%; }
+  .gallery .slab[data-shape="square"] { flex-basis: calc(50% - 0.7rem); }
+  .gallery .slab[data-shape="tall"] { flex: 0 0 calc(50% - 0.7rem); }
 }
 
 /* Pictures as large as the screen allows, on the ground of their room */

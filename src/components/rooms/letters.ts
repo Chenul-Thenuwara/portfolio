@@ -40,6 +40,8 @@ export interface Room {
   floor: Rgb;
   /** The ground around the room while you visit it. */
   ground: Rgb;
+  /** The ground behind the text that follows, where the floor is too dark to read on. */
+  page?: Rgb;
   night: number;
   lampHeight: number;
   /** The space the room takes when you visit it, and how far it is turned by then. */
@@ -460,6 +462,7 @@ export const ROOMS: Record<RoomId, Room> = {
     thickness: 0.16,
     floor: rgb("#6c9c47"),
     ground: rgb("#c5dca9"),
+    page: rgb("#84b55c"),
     night: 0,
     lampHeight: 9,
     view: { width: 7.6, height: 10.8, middle: [0.3, -0.2], turn: 0 },

@@ -423,7 +423,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       ...at(opener(room.id, getRoomState()).at),
       scale: (entrance >= 0 ? lookOf(entrance).scale : unit) * 1.7,
       turn,
-      ground: room.floor,
+      ground: room.page ?? room.floor,
       night: room.night * 0.6,
       lampHeight: room.lampHeight,
     };
@@ -775,7 +775,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   /** When text, a picture or a letter slides under the menu, the bar gets the colour of the ground. */
   function coverBar({ up }: Look, ground: Rgb, night: number, state: RoomState) {
-    const menus = all(".site-header nav").map((menu) => menu.getBoundingClientRect());
+    const menus = all(".site-header > :is(nav, button)").map((menu) => menu.getBoundingClientRect());
     const covers = (box: Area) =>
       menus.some((menu) => box.left < menu.right && box.right > menu.left && box.top < menu.bottom && box.bottom > menu.top);
     const letters = ROOM_IDS.map((id, i) => placed(id, up[i])).filter((room) => room.up > 0.1);
@@ -784,7 +784,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       wallsOf(letters, state).some((wall, i) => covers(boxAround(wall.map((point) => lens.toScreen(point, ROOMS[letters[i].id].wall * letters[i].up)))));
     const [ink, away] = bar === "dark" ? [DARK_INK, WHITE] : [LIGHT_INK, BLACK];
     let behind = mix(ground, [8, 10, 26], night * 0.45);
-    const weak = contrast(under(behind, [0.82, 0.84, 0.9]), ink) < 4.5;
+    const weak = contrast(under(behind, [0.65, 0.68, 0.8]), ink) < 4.5;
     while (contrast(behind, ink) < 4.7) behind = mix(behind, away, 0.1);
     root.toggleAttribute("data-covered", covered || weak);
     if (css(behind) === barGround) return;

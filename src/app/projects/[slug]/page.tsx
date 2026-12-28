@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Gallery from "@/components/rooms/Gallery";
 import RoomSection from "@/components/rooms/RoomSection";
-import Slab from "@/components/rooms/Slab";
+import Slab, { shapeOf } from "@/components/rooms/Slab";
 import Viewer from "@/components/ui/Viewer";
 import { findProject, projects } from "@/data/projects";
-import type { Picture } from "@/types/project";
 
 export const dynamicParams = false;
 
@@ -41,6 +41,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
   if (!project) notFound();
   const { letter, kind, summary, lead, story, facts, links, credits } = project;
   const next = projects[(projects.indexOf(project) + 1) % projects.length];
+  /** A phone as the first picture stands next to the first part of the text. */
+  const upright = shapeOf(lead) === "tall";
 
   return (
     <main id="main" tabIndex={-1}>
@@ -68,8 +70,14 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         </div>
       </RoomSection>
       <article className="on-ground" data-shot="ground" data-room={letter}>
-        <Slab picture={lead} opens={letter} larger height={34} sizes="(max-width: 1470px) 92vw, 1344px" />
-        {story.map(({ title, text, pictures }) => (
+        <Slab
+          picture={lead}
+          opens={letter}
+          larger
+          height={34}
+          sizes={upright ? "(max-width: 440px) 72vw, 320px" : "(max-width: 1470px) 92vw, 1344px"}
+        />
+        {story.map(({ title, text, pictures }, i) => (
           <section key={title} className="story" data-text>
             <h2>{title}</h2>
             <div>
@@ -77,7 +85,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
-            {pictures && <Gallery pictures={pictures} />}
+            {pictures && <Gallery pictures={pictures} width={upright && i === 0 ? 928 : undefined} />}
           </section>
         ))}
         {credits && (
@@ -96,16 +104,5 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
       </RoomSection>
       <Viewer room={letter} />
     </main>
-  );
-}
-
-/** Pictures of one height next to each other, wrapped into rows. */
-function Gallery({ pictures }: { pictures: Picture[] }) {
-  return (
-    <div className="gallery">
-      {pictures.map((picture) => (
-        <Slab key={picture.src.src} picture={picture} larger height={22} sizes="(max-width: 760px) 92vw, 620px" />
-      ))}
-    </div>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Journal from "@/components/Journal";
 import BlockWord from "@/components/rooms/BlockWord";
 import RoomSection from "@/components/rooms/RoomSection";
-import Slab from "@/components/rooms/Slab";
+import Slab, { shapeOf } from "@/components/rooms/Slab";
 import { courses, degree, jobs, otherProjects, volunteering } from "@/data/life";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types/project";
@@ -78,7 +78,13 @@ function Showing({ project }: { project: Project }) {
       aria-label={`${name}, pictures and text`}
       style={{ "--lead": lead.src.width / lead.src.height } as CSSProperties}
     >
-      <Slab picture={lead} opens={letter} to={`/projects/${slug}`} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
+      <Slab
+        picture={{ src: lead.src, alt: lead.alt }}
+        opens={letter}
+        to={`/projects/${slug}`}
+        height={34}
+        sizes={shapeOf(lead) === "tall" ? "(max-width: 440px) 72vw, 320px" : "(max-width: 760px) 92vw, 1100px"}
+      />
       <div className="showing-text" data-text>
         <h3>{kind}</h3>
         <p>{summary}</p>

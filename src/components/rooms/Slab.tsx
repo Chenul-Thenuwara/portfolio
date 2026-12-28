@@ -16,13 +16,19 @@ interface Props {
   height?: number;
 }
 
+/** Tall is a phone, square is anything from a form to a page of paper. */
+export function shapeOf({ src: { width, height } }: Picture) {
+  return height > width * 1.4 ? "tall" : height > width * 0.75 ? "square" : "wide";
+}
+
 /** A picture that stands on the ground like everything else, with real sides and a real shadow. */
-export default function Slab({ picture: { src, alt, caption }, opens, to, larger, sizes, height = 26 }: Props) {
-  const tall = src.height > src.width * 1.4;
-  const radius = tall ? 20 : 8;
+export default function Slab({ picture, opens, to, larger, sizes, height = 26 }: Props) {
+  const { src, alt, caption } = picture;
+  const shape = shapeOf(picture);
+  const radius = shape === "tall" ? 20 : 8;
   const image = <Image src={src} alt={alt} sizes={sizes} />;
   return (
-    <figure className="slab" data-shape={tall ? "tall" : "wide"} style={{ "--ratio": src.width / src.height } as React.CSSProperties}>
+    <figure className="slab" data-shape={shape} style={{ "--ratio": src.width / src.height } as React.CSSProperties}>
       <div className="slab-slot" data-slab={height} data-radius={radius} data-opens={opens} style={{ borderRadius: radius }}>
         {to ? (
           <Link href={to} tabIndex={-1}>

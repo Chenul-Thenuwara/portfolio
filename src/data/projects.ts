@@ -16,6 +16,7 @@ import cineoraMovies from "../../public/images/projects/cineora/movies.webp";
 import cineoraNew from "../../public/images/projects/cineora/whats-new.webp";
 import cineoraProfiles from "../../public/images/projects/cineora/profiles.webp";
 
+import prismBudget from "../../public/images/projects/prism/budget.webp";
 import prismCheck from "../../public/images/projects/prism/room-check.webp";
 import prismEditor from "../../public/images/projects/prism/editor-plan.webp";
 import prismGarden from "../../public/images/projects/prism/garden-evening.webp";
@@ -49,7 +50,7 @@ import portalLicence from "../../public/images/projects/it-portal/add-licence.we
 import portalRequest from "../../public/images/projects/it-portal/request.webp";
 import portalSignIn from "../../public/images/projects/it-portal/sign-in.webp";
 import portalTickets from "../../public/images/projects/it-portal/my-tickets.webp";
-import portalVendor from "../../public/images/projects/it-portal/add-vendor.webp";
+import portalWaiting from "../../public/images/projects/it-portal/equipment-requests.webp";
 import portalAnswers from "../../public/images/projects/it-portal/answer-times.webp";
 import portalBoard from "../../public/images/projects/it-portal/tickets-board.webp";
 import portalDark from "../../public/images/projects/it-portal/dark.webp";
@@ -243,6 +244,7 @@ export const projects: Project[] = [
         ],
         pictures: [
           { src: prismCost, alt: "Cost estimate for a whole house" },
+          { src: prismBudget, alt: "A budget of 3,000 dollars, and a cheaper wardrobe that brings the furniture down to it" },
           { src: prismPrint, alt: "Printed floor plan of a cabin with a numbered list and prices" },
         ],
       },
@@ -282,7 +284,11 @@ export const projects: Project[] = [
     hint: "Click a red laptop to fix it.",
     summary:
       "The system people at Anunine Holdings use when something breaks or they need new equipment. I'm its only developer, from the first list of requirements to the rollout.",
-    lead: { src: portalRequest, alt: "Self-service page of the IT portal where an employee asks for a laptop" },
+    lead: {
+      src: portalBoard,
+      alt: "Board of the IT portal with new, running and paused tickets",
+      caption: "The people and tickets are made up.",
+    },
     story: [
       {
         title: "What it's for",
@@ -291,7 +297,8 @@ export const projects: Project[] = [
           "The clock on every ticket only runs during working hours, so a problem reported on Friday evening isn't late by Saturday morning.",
         ],
         pictures: [
-          { src: portalTickets, alt: "Page with a form for a new support ticket and a list of earlier ones", caption: "My own tickets." },
+          { src: portalTickets, alt: "Page with a form for a new support ticket and a list of earlier ones" },
+          { src: portalRequest, alt: "Form for asking for a monitor, next to earlier requests and where they stand" },
           { src: portalSignIn, alt: "Sign-in page of Anunine Holdings" },
         ],
       },
@@ -301,8 +308,8 @@ export const projects: Project[] = [
           "The IT team sees every ticket on one board and can tell at a glance what is new, who is working on it and how much time is left. Another page shows how fast tickets get an answer and what people thought of the help.",
         ],
         pictures: [
-          { src: portalBoard, alt: "Board with new, running and paused tickets", caption: "The people and tickets are made up." },
           { src: portalOverview, alt: "Overview with the number of open tickets and the free equipment" },
+          { src: portalWaiting, alt: "Approved requests for equipment that wait for the IT team, each with its reason" },
           { src: portalAnswers, alt: "Page with the average time to answer and to solve a ticket" },
           { src: portalDark, alt: "The ticket board in dark mode" },
         ],
@@ -315,12 +322,11 @@ export const projects: Project[] = [
         ],
         pictures: [
           { src: portalEquipment, alt: "List of laptops, monitors and other equipment with who has them" },
+          { src: portalInvoices, alt: "List of vendor invoices that are paid, due or late", caption: "Sample invoices." },
           { src: portalHandover, alt: "Handover form for a laptop" },
           { src: portalItem, alt: "Form for adding a laptop to the inventory" },
           { src: portalLicence, alt: "Form for adding a software licence with its renewal date" },
-          { src: portalInvoices, alt: "List of vendor invoices that are paid, due or late", caption: "Sample invoices." },
           { src: portalInvoice, alt: "Form for uploading a vendor invoice in rupees" },
-          { src: portalVendor, alt: "Settings for a vendor and its payment terms" },
         ],
       },
       {
