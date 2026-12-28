@@ -30,7 +30,6 @@ import { getRoomState, setPlace, type RoomState } from "./state";
  *   data-word                                 a heading that stands up as block letters
  *   data-slab                                 a picture that stands up as a block, with its height in px
  *   data-opens                                a picture that opens out of a thing in a room
- *   data-quiet                                text that the people on the ground walk around
  *   data-spot                                 a control that sits on top of a thing in a room
  */
 export interface Stage {
@@ -43,6 +42,8 @@ const DAY_GROUND = rgb("#cbd3dc");
 const EVENING_GROUND = rgb("#1d2450");
 const NIGHT_GROUND = rgb("#10142c");
 const REFERENCE_WALL = 2.6;
+/** Text that the people on the ground walk around. */
+const TEXT = "h1, h2, h3, p, ul, dl, table, figcaption";
 
 const FLIGHT = 1300;
 const ENTRANCE = 1700;
@@ -149,7 +150,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let pictures: Picture[] = [];
   /** Keeps itself up to date: some controls come and go with what the visitor does. */
   const spots = document.getElementsByClassName("spot") as HTMLCollectionOf<HTMLElement>;
-  let texts: HTMLElement[] = [];
+  /** The text that is on the screen right now. */
+  const texts = new Set<Element>();
+  const sight = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) texts[isIntersecting ? "add" : "delete"](target);
+  });
 
   const crowd = new Crowd();
   let area: Area = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -234,7 +239,9 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       radius: Number(slot.dataset.radius) || 0,
       opens: (slot.dataset.opens as RoomId) ?? null,
     }));
-    texts = all("[data-quiet], [data-caption]");
+    sight.disconnect();
+    texts.clear();
+    for (const text of all(`main :is(${TEXT})`)) sight.observe(text);
 
     area = streets();
     crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()));
@@ -272,9 +279,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   /** Where text covers the ground, seen from the ground. */
   function textOnGround(): Area[] {
-    const pad = 20;
+    // A person is about this tall from above, so nobody hangs over the edge of the text.
+    const pad = Math.max(20, lens.scale() * 0.75);
     const bar = { left: 0, right: width, top: -400, bottom: 62 };
-    const boxes = texts.map((element) => element.getBoundingClientRect()).filter((box) => box.width && box.bottom > 0 && box.top < screen);
+    const boxes = [...texts].map((text) => text.getBoundingClientRect());
     return [bar, ...boxes].map((box) => {
       const [left, top] = lens.toWorld([box.left - pad, box.top - pad]);
       const [right, bottom] = lens.toWorld([box.right + pad, box.bottom + pad]);
@@ -701,7 +709,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   /** A click on the empty ground makes everybody run. */
   const click = (event: MouseEvent) => {
     const target = event.target as Element | null;
-    if (!look || target?.closest("a, button, input, [data-spot], [data-quiet], [data-caption]")) return;
+    if (!look || target?.closest(`a, button, img, [data-spot], ${TEXT}`)) return;
     crowd.startle(lens.toWorld([event.clientX, event.clientY]));
   };
   const lift = () => letGo(1800);
@@ -736,6 +744,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       cancelAnimationFrame(frame);
       window.clearTimeout(release);
       watcher.disconnect();
+      sight.disconnect();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", move);
       window.removeEventListener("touchmove", touch);
