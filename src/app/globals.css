@@ -369,8 +369,8 @@ html[data-stage] .spot { visibility: visible; }
 /* A room and what opens out of it */
 
 .room {
-  height: 150vh;
-  height: 150svh;
+  height: 130vh;
+  height: 130svh;
 }
 
 .room[data-short] {
@@ -422,10 +422,10 @@ html[data-stage] .spot { visibility: visible; }
   z-index: 3;
   margin-top: -45vh;
   margin-top: -45svh;
-  padding: 0 var(--edge) 34vh;
+  padding: 0 var(--edge) 10vh;
   display: grid;
   justify-items: center;
-  gap: 3.4rem;
+  gap: 2.6rem;
   pointer-events: none;
 }
 
@@ -441,7 +441,7 @@ html:not([data-stage]) .showing {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
   column-gap: 2.5rem;
   row-gap: 1rem;
-  width: min(100%, 60rem);
+  width: min(100%, 68rem, max(64vh * var(--lead), 44rem));
 }
 
 .showing-text h3 { font-size: clamp(1.5rem, 2.2vw, 2.1rem); }
@@ -487,7 +487,7 @@ html[data-stage] .block-word { color: transparent; }
 /* Pictures */
 
 .slab {
-  width: min(100%, 68rem, calc(72vh * var(--ratio)));
+  width: min(100%, 68rem, 64vh * var(--ratio));
 }
 
 .slab[data-shape="tall"] {
@@ -668,7 +668,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 /* A project's own page */
 
 .on-ground {
-  padding: 0 var(--edge) 12vh;
+  padding: 0 var(--edge) 6vh;
 }
 
 .project-lead {

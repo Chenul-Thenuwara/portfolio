@@ -97,7 +97,7 @@ interface Shot {
 /** When the text of a shot goes, as parts of the way to the next shot. */
 const LEAVING: Record<Kind, readonly [start: number, end: number]> = {
   name: [0, 0.2],
-  room: [0.2, 0.7],
+  room: [0.1, 0.55],
   floor: [-0.15, 0.1],
   ground: [-0.15, 0.1],
 };
@@ -243,7 +243,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       const lastOne = i === parts.length - 1;
       const [from, to] = {
         name: [first ? -Infinity : top - 4, top + slack + (first ? screen * 0.03 : 0)],
-        room: [first ? -Infinity : top - 4, lastOne ? Infinity : top + slack * 0.62],
+        room: [first ? -Infinity : top - 4, lastOne ? Infinity : top + slack * 0.7],
         floor: [top - screen * 0.2, top + box.height - screen * 0.5],
         ground: [first ? -Infinity : top - screen * 0.5, lastOne ? Infinity : top + box.height - screen * 0.45],
       }[kind];
@@ -443,7 +443,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const { i, t } = placeAt(scroll);
     shots.forEach((shot, n) => {
       const next = shots[n + 1];
-      let shown = n === i ? (t === 1 ? 1 : clamp((t - 0.7) / 0.25)) : 0;
+      let shown = n === i ? (t === 1 ? 1 : clamp((t - 0.8) / 0.2)) : 0;
       if (next && !calm.matches) {
         const [start, end] = shot.kind === "room" && width <= 760 ? [0.05, 0.4] : shot.evening ? [0, 0.4] : LEAVING[shot.kind];
         const gone = (scroll - shot.to) / Math.max(1, next.from - shot.to);
@@ -477,7 +477,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       up: a.up.map((from, i) => {
         const to = b.up[i];
         const own = lerp(from, to, to > from ? smooth(t * 1.7 - 0.12 * i) : smooth(t * 1.7));
-        const passing = smooth(Math.sin(Math.PI * clamp((t - 0.1) * 1.55 - 0.05 * i)) * 1.1) * 0.9 * flight;
+        const passing = smooth(Math.sin(Math.PI * clamp((t - 0.1) * 1.75 - 0.05 * i)) * 1.1) * 0.9 * flight;
         return Math.max(own, passing);
       }),
     };
