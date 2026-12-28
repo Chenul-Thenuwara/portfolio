@@ -1,12 +1,8 @@
 import type { MetadataRoute } from "next";
+import { projects } from "@/data/projects";
+
+const site = "https://www.chenul-thenuwara.tech";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: "https://www.chenul-thenuwara.tech",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1.0,
-    },
-  ];
+  return [{ url: site }, ...projects.map(({ slug }) => ({ url: `${site}/projects/${slug}` }))];
 }
