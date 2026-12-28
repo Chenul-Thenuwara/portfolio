@@ -241,6 +241,17 @@ html[data-bar="light"] .site-header { color: var(--light-ink); }
   min-height: min(24rem, 75svh);
 }
 
+/* The name at the end stays for a moment. */
+.evening {
+  height: 125vh;
+  height: 125svh;
+}
+
+.evening .hero {
+  position: sticky;
+  top: 0;
+}
+
 .hero-text {
   position: relative;
   z-index: 1;
@@ -643,7 +654,8 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   .room-frame, .room-hint, .room-answer, .hero-hint { display: none; }
   .room, .room[data-short] { height: auto; }
   .room-pin { position: static; height: auto; padding-block: 6rem 3rem; }
-  .evening { min-height: 0; padding-block: 5rem; }
+  .evening { height: auto; }
+  .evening .hero { position: static; min-height: 0; padding-block: 5rem; }
 
   .name-still {
     width: 100%;
@@ -706,9 +718,6 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   flex: 0 1 15rem;
   max-width: none;
 }
-
-/* The last text is gone before the letters of the next room come up. */
-article.on-ground::after { content: ""; display: block; height: 26vh; }
 
 .credits {
   max-width: 42rem;

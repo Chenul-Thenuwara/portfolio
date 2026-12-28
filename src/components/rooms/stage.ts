@@ -27,6 +27,7 @@ import { getRoomState, setPlace, type RoomState } from "./state";
  *   data-shot="name | room | floor | ground"  what the camera does while this part is on screen
  *   data-pin                                  the part of a shot that sticks to the screen
  *   data-frame                                the box the camera fits its subject into
+ *   data-text                                 text that shows only while the camera is at its shot
  *   data-word                                 a heading that stands up as block letters
  *   data-slab                                 a picture that stands up as a block, with its height in px
  *   data-opens                                a picture that opens out of a thing in a room
@@ -50,10 +51,10 @@ const REFERENCE_WALL = 2.6;
 /** Text that the people on the ground walk around. */
 const TEXT = "h1, h2, h3, p, ul, dl, table, figcaption";
 
-const FLIGHT = 1300;
+const FLIGHT = 1000;
 const ENTRANCE = 1700;
 /** The part of a flight after which the page comes back. */
-const LANDING = 0.6;
+const LANDING = 0.5;
 /** After this long without a sign of life everything stands still, in ms. */
 const ASLEEP = 45_000;
 /** When nobody holds the lamp it moves slowly, so its light needs to change only this often, in ms. */
@@ -85,10 +86,21 @@ interface Shot {
   /** Scroll positions between which this shot holds still. */
   from: number;
   to: number;
+  element: HTMLElement;
   pin: HTMLElement;
   frame: HTMLElement;
-  caption: HTMLElement | null;
+  texts: HTMLElement[];
+  /** How much of its text shows, from 0 to 1. */
+  shown: number;
 }
+
+/** When the text of a shot goes, as parts of the way to the next shot. */
+const LEAVING: Record<Kind, readonly [start: number, end: number]> = {
+  name: [0, 0.2],
+  room: [0.2, 0.7],
+  floor: [-0.15, 0.1],
+  ground: [-0.15, 0.1],
+};
 
 interface Picture {
   slot: HTMLElement;
@@ -98,6 +110,7 @@ interface Picture {
   opens: RoomId | null;
   /** From 0 to 1: a picture that is also a link comes up a little under the pointer. */
   lift: number;
+  shot: Shot | undefined;
 }
 
 let lens = new Lens(0, 0, 0, 0, 1000, 20);
@@ -156,7 +169,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let stale = true;
 
   let shots: Shot[] = [];
-  let words: { element: HTMLElement; pieces: Shape[]; caption: Element | null }[] = [];
+  let words: { element: HTMLElement; pieces: Shape[]; shot: Shot | undefined }[] = [];
   let pictures: Picture[] = [];
   /** Keeps itself up to date: some controls come and go with what the visitor does. */
   const spots = document.getElementsByClassName("spot") as HTMLCollectionOf<HTMLElement>;
@@ -232,7 +245,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         name: [first ? -Infinity : top - 4, top + slack + (first ? screen * 0.03 : 0)],
         room: [first ? -Infinity : top - 4, lastOne ? Infinity : top + slack * 0.62],
         floor: [top - screen * 0.2, top + box.height - screen * 0.5],
-        ground: [first ? -Infinity : top - screen * 0.3, lastOne ? Infinity : top + box.height - screen * 0.45],
+        ground: [first ? -Infinity : top - screen * 0.5, lastOne ? Infinity : top + box.height - screen * 0.45],
       }[kind];
       const shot: Shot = {
         kind,
@@ -240,18 +253,21 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         evening: element.hasAttribute("data-evening"),
         from: Math.max(from, earliest),
         to: Math.max(to, from, earliest),
+        element,
         pin: element.querySelector<HTMLElement>("[data-pin]") ?? element,
         frame: element.querySelector<HTMLElement>("[data-frame]") ?? element,
-        caption: element.querySelector<HTMLElement>("[data-caption]"),
+        texts: [...element.querySelectorAll<HTMLElement>("[data-text]")],
+        shown: 1,
       };
       earliest = shot.to + 1;
       return shot;
     });
+    const shotOf = (element: Element) => shots.find(({ texts }) => texts.some((text) => text.contains(element)));
 
     words = all("[data-word]").map((element) => ({
       element,
       pieces: layoutWord(element.dataset.word ?? "").pieces,
-      caption: element.closest("[data-caption]"),
+      shot: shotOf(element),
     }));
     pictures = all("[data-slab]").map((slot) => ({
       slot,
@@ -260,6 +276,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       radius: Number(slot.dataset.radius) || 0,
       opens: (slot.dataset.opens as RoomId) ?? null,
       lift: 0,
+      shot: shotOf(slot),
     }));
     sight.disconnect();
     seen.clear();
@@ -404,15 +421,41 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     };
   }
 
-  function lookAt(position: number): Look {
-    if (!shots.length) return lookOf(-1);
+  /** The shot at a scroll position, and how much of the way from the one before is done. */
+  function placeAt(position: number): { i: number; t: number } {
     let i = 0;
     while (i < shots.length - 1 && position > shots[i].to) i++;
-    if (position >= shots[i].from || i === 0) return lookOf(i);
+    if (i === 0 || position >= shots[i].from) return { i, t: 1 };
+    const start = shots[i - 1].to;
+    const t = clamp((position - start) / Math.max(1, shots[i].from - start));
+    return calm.matches ? { i: t < 0.5 ? i - 1 : i, t: 1 } : { i, t };
+  }
+
+  function lookAt(position: number): Look {
+    const { i, t } = placeAt(position);
+    if (t === 1) return lookOf(i);
     const [a, b] = [shots[i - 1], shots[i]];
-    const t = clamp((position - a.to) / Math.max(1, b.from - a.to));
-    if (calm.matches) return lookOf(t < 0.5 ? i - 1 : i);
     return blend(lookOf(i - 1), lookOf(i), t, a.room !== b.room && b.kind !== "ground" ? 1 : 0);
+  }
+
+  /** Text comes when the camera is nearly there and goes before the letters of the next shot come up. */
+  function showTexts() {
+    const { i, t } = placeAt(scroll);
+    shots.forEach((shot, n) => {
+      const next = shots[n + 1];
+      let shown = n === i ? (t === 1 ? 1 : clamp((t - 0.7) / 0.25)) : 0;
+      if (next && !calm.matches) {
+        const [start, end] = shot.kind === "room" && width <= 760 ? [0.05, 0.4] : shot.evening ? [0, 0.4] : LEAVING[shot.kind];
+        const gone = (scroll - shot.to) / Math.max(1, next.from - shot.to);
+        if (n === i || n === i - 1) shown = Math.min(n === i ? shown : 1, 1 - clamp((gone - start) / (end - start)));
+      }
+      if (shown === shot.shown) return;
+      shot.shown = shown;
+      for (const { style } of shot.texts) {
+        style.opacity = shown === 1 ? "" : shown.toFixed(3);
+        style.pointerEvents = shown < 0.3 ? "none" : "";
+      }
+    });
   }
 
   /** In a flight the camera pulls back and the whole name comes up out of the ground. */
@@ -434,7 +477,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       up: a.up.map((from, i) => {
         const to = b.up[i];
         const own = lerp(from, to, to > from ? smooth(t * 1.7 - 0.12 * i) : smooth(t * 1.7));
-        const passing = smooth(Math.sin(Math.PI * clamp(t * 1.25 - 0.05 * i)) * 1.1) * 0.9 * flight;
+        const passing = smooth(Math.sin(Math.PI * clamp((t - 0.1) * 1.55 - 0.05 * i)) * 1.1) * 0.9 * flight;
         return Math.max(own, passing);
       }),
     };
@@ -467,6 +510,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     scroll = Math.abs(position - scroll) < 0.2 ? position : lerp(scroll, position, follow);
 
     const target = lookAt(scroll);
+    if (jump && jump.start === now && sameView(jump.from, target)) jump = null;
     if (!look && !calm.matches) {
       const from = { ...target, up: only(null), scale: target.scale * 0.94 };
       jump = { from, start: now, length: ENTRANCE, flight: 0 };
@@ -512,9 +556,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }
 
     const state = getRoomState();
-    for (const shot of shots) {
-      if (shot.caption) shot.caption.style.opacity = String(captionLeft(shot));
-    }
+    showTexts();
     const blocks = landed > 0 ? standingBlocks(state, smooth(landed)) : [];
     placeSpots(state);
     reportPlace();
@@ -586,17 +628,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   /* Headings and pictures */
 
-  /** The text next to a room makes way for the picture that opens out of the room. */
-  const captionLeft = ({ to }: Shot) => {
-    const [start, length] = width <= 760 ? [0.02, 0.2] : [0.12, 0.3];
-    return 1 - clamp((scroll - to - screen * start) / (screen * length));
-  };
-
   function standingBlocks(state: RoomState, strength: number): Block[] {
     const blocks: Block[] = [];
-    for (const { element, pieces, caption } of words) {
-      const shot = caption && shots.find((other) => other.caption === caption);
-      const own = strength * (shot ? captionLeft(shot) : 1);
+    for (const { element, pieces, shot } of words) {
+      const own = strength * (shot?.shown ?? 1);
       const box = element.getBoundingClientRect();
       if (own < 0.01) continue;
       if (box.bottom < -140 || box.top > screen + 140 || !box.width) continue;
@@ -612,10 +647,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       if (!box.width) continue;
       const rest = { x: box.left, y: box.top, w: box.width, h: box.height, radius: picture.radius, open: 1 };
       const { x, y, w, h, radius, open } = picture.opens ? openPicture(picture, picture.opens, rest, state) : rest;
-      if (open === 0 || y > screen + 140 || y + h < -140) continue;
+      const own = strength * (picture.shot?.shown ?? 1);
+      if (open === 0 || own < 0.01 || y > screen + 140 || y + h < -140) continue;
       blocks.push({
-        strength,
-        height: Math.max(1, picture.height * (1 + picture.lift * 0.7) * open * strength),
+        strength: own,
+        height: Math.max(1, picture.height * (1 + picture.lift * 0.7) * open * own),
         shapes: [roundedBox(x + w / 2, y + h / 2, w, h, radius)],
       });
     }
@@ -771,10 +807,15 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (!look || target?.closest(`a, button, img, [data-spot], ${TEXT}`)) return;
     crowd.startle(lens.toWorld([event.clientX, event.clientY]));
   };
-  /** The keyboard also reaches things in rooms further up or down. The page goes to the room first. */
+  /** The keyboard also reaches things that don't show right now. The page goes to their place. */
   const focus = (event: FocusEvent) => {
-    const shot = (event.target as Element).closest("[data-away]")?.closest("[data-shot]");
-    if (shot) requestAnimationFrame(() => shot.scrollIntoView());
+    const target = event.target as Element;
+    const shot = target.matches(":focus-visible") && shots.find(({ element }) => element.contains(target));
+    if (!shot) return;
+    requestAnimationFrame(() => {
+      const to = Math.min(Math.max(window.scrollY, shot.from), shot.to);
+      if (Math.abs(to - window.scrollY) > 1) window.scrollTo({ top: to, behavior: "instant" });
+    });
   };
   const lift = () => letGo(1800);
   const leave = () => letGo(400);
@@ -828,6 +869,12 @@ function makeSheets(canvas: HTMLCanvasElement): Sheets | null {
   const page = canvas.getContext("2d", { alpha: false });
   const [ground, shadows, rooms] = [false, false, true].map((alpha) => document.createElement("canvas").getContext("2d", { alpha }));
   return page && ground && shadows && rooms && { page, ground, shadows, rooms, still: "" };
+}
+
+/** No room shows and the ground stays the same, so there is nothing to fly over. */
+function sameView(a: Look, b: Look) {
+  const flat = Math.max(...a.up, ...b.up) < 0.01;
+  return flat && Math.hypot(...a.ground.map((channel, i) => channel - b.ground[i])) < 2;
 }
 
 function boxAround(shape: Shape): Area {

@@ -19,7 +19,7 @@ export default function RoomSection({ project, as = "h2", id, children, quiet }:
   return (
     <section id={id} className="room" data-shot="room" data-room={letter} data-short={as === "h1" || quiet ? "" : undefined}>
       <div className="room-pin" data-pin>
-        <div className="room-caption" data-caption>
+        <div className="room-caption" data-text>
           <BlockWord as={as}>{name}</BlockWord>
           {children ?? <p className="room-line">{line}</p>}
           {!quiet && (

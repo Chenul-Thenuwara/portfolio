@@ -22,13 +22,15 @@ export default function Home() {
         </div>
       ))}
       <WholeName />
-      <div className="plain" data-shot="ground">
-        <Others />
-        <About />
-        <Work />
-        <Study />
-        <Volunteering />
-        <Journal />
+      <div data-shot="ground">
+        <div data-text>
+          <Others />
+          <About />
+          <Work />
+          <Study />
+          <Volunteering />
+          <Journal />
+        </div>
       </div>
     </main>
   );
@@ -37,7 +39,7 @@ export default function Home() {
 function Hero() {
   return (
     <section className="hero" data-shot="name">
-      <div className="hero-text">
+      <div className="hero-text" data-text>
         <h1>Chenul Thenuwara</h1>
         <p>
           I&rsquo;m a software engineer in Sri Lanka. I work at Anunine Holdings, where I built the system ten companies
@@ -70,7 +72,7 @@ function Showing({ project }: { project: Project }) {
   return (
     <section className="showing" data-shot="floor" data-room={letter} aria-label={`${name}, pictures and text`}>
       <Slab picture={lead} opens={letter} to={`/projects/${slug}`} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
-      <div className="showing-text">
+      <div className="showing-text" data-text>
         <h3>{kind}</h3>
         <p>{summary}</p>
         <Link href={`/projects/${slug}`}>More about {name}</Link>
@@ -81,20 +83,22 @@ function Showing({ project }: { project: Project }) {
 
 function WholeName() {
   return (
-    <section className="hero evening" data-shot="name" data-evening>
-      <div className="hero-text">
-        <h2>That&rsquo;s the whole name.</h2>
-        <ul className="index">
-          {projects.map(({ slug, name, kind }) => (
-            <li key={slug}>
-              <Link href={`/projects/${slug}`}>
-                <b>{name}</b> {kind}
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <section className="evening" data-shot="name" data-evening>
+      <div className="hero" data-pin>
+        <div className="hero-text" data-text>
+          <h2>That&rsquo;s the whole name.</h2>
+          <ul className="index">
+            {projects.map(({ slug, name, kind }) => (
+              <li key={slug}>
+                <Link href={`/projects/${slug}`}>
+                  <b>{name}</b> {kind}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="name-frame" data-frame />
       </div>
-      <div className="name-frame" data-frame />
     </section>
   );
 }
