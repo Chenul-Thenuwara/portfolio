@@ -125,6 +125,7 @@ html[data-lights="on"][data-stage] :is(.room [data-text] > :not(.block-word), fi
 
 html:not([data-stage]) :is(.room, .on-ground) { background: var(--ground); }
 html:not([data-stage]) .showing { background: var(--floor); }
+html:not([data-stage]) .showing[data-room="L"] { background: #84b55c; }
 html:not([data-stage]) .evening { background: #1d2450; }
 
 .skip {
@@ -186,6 +187,15 @@ html[data-covered] .site-header::before { opacity: 0.94; }
 
 html[data-bar="dark"] :is(.site-header, .site-footer) { color: var(--dark-ink); }
 html[data-bar="light"] :is(.site-header, .site-footer) { color: var(--light-ink); }
+
+/* The menu already fits the two dark pages before the rooms are drawn. Without JavaScript it gets a band instead. */
+@media (scripting: enabled) {
+  html:not([data-stage]):has(.on-ground:is([data-room="C"], [data-room="N"])) .site-header { color: var(--light-ink); }
+}
+
+@media (scripting: none) {
+  .site-header { background: var(--day); }
+}
 
 .letter-menu {
   position: relative;
@@ -1038,7 +1048,7 @@ html[data-lights="off"] .viewer { background: color-mix(in srgb, var(--ground) 2
 /* On paper: dark text on white, whatever the room looks like on the screen. */
 
 @media print {
-  html { background: none; }
+  html { background: none !important; }
   * { color: #000 !important; text-shadow: none !important; }
   .stage, .skip, .site-header, .spot, .name-frame, .room[data-place="next"] { display: none; }
   [data-text], .slab-slot > * { opacity: 1 !important; transform: none !important; }

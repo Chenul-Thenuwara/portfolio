@@ -794,6 +794,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (css(behind) === barGround) return;
     barGround = css(behind);
     document.querySelector<HTMLElement>(".site-header")?.style.setProperty("--bar-ground", barGround);
+    // Phones and Macs show this when the page is pulled past its end.
+    root.style.backgroundColor = barGround;
   }
 
   /* Listening */
@@ -873,6 +875,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       window.removeEventListener("focusin", focus);
       root.removeEventListener("pointerleave", leave);
       delete root.dataset.stage;
+      root.style.backgroundColor = "";
       delete root.dataset.flying;
     },
   };
