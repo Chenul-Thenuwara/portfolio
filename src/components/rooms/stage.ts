@@ -1,10 +1,11 @@
 import { layoutWord } from "./alphabet";
 import { contrast, css, luminance, mix, rgb, under, type Rgb } from "./colour";
 import { Crowd, type Area } from "./crowd";
-import { drawScene, Lens, wallsOf, type Block, type PlacedRoom } from "./engine";
+import { drawScene, Lens, wallsOf, type Block, type PlacedRoom, type Sheets } from "./engine";
 import { clamp, distance, lerp, roundedBox, smooth, type Point, type Shape } from "./geometry";
 import {
   BALL,
+  filmLight,
   HOME_LAMPS,
   LAPTOP_HEIGHT,
   laptopAt,
@@ -56,6 +57,10 @@ const ENTRANCE = 1700;
 const LANDING = 0.6;
 /** After this long without a sign of life everything stands still, in ms. */
 const ASLEEP = 45_000;
+/** When nobody holds the lamp it moves slowly, so its light needs to change only this often, in ms. */
+const DRIFT = 33;
+/** Longer than this for one frame is too slow, in ms. */
+const TOO_LONG = 30;
 
 /** Everything about the picture that can glide from one state to the next. */
 interface Look {
@@ -136,8 +141,8 @@ function opener(room: RoomId, state: RoomState): { at: Point; w: number; h: numb
 }
 
 export function startStage(canvas: HTMLCanvasElement): Stage {
-  const g = canvas.getContext("2d", { alpha: false });
-  if (!g) return { refresh() {}, stop() {} };
+  const sheets = makeSheets(canvas);
+  if (!sheets) return { refresh() {}, stop() {} };
 
   const root = document.documentElement;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -174,7 +179,13 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let release = 0;
   let lastSign = performance.now();
   let lamp: Point | null = null;
+  /** Where the lamp was when its light was last drawn. */
+  let light: Point = [0, 0];
+  let lastLight = 0;
   let walk = 0;
+  /** This device can't keep up, so there is less to draw. */
+  let slow = false;
+  let pace = 0;
   let dark = root.dataset.lights === "off" ? 1 : 0;
   const lifts = ROOM_IDS.map(() => 0);
 
@@ -183,6 +194,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let time = 0;
   let drawn = "";
   let drawnState: RoomState | null = null;
+  let version = 0;
   let bar = "";
   let barGround = "";
   let frames = 0;
@@ -196,10 +208,14 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     screen = window.innerHeight;
-    ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(7e6 / Math.max(1, width * height)));
+    ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5e6 / Math.max(1, width * height)));
+    if (slow) ratio = Math.max(Math.min(ratio, 1), ratio * 0.75);
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
+    for (const sheet of [canvas, sheets!.ground.canvas, sheets!.shadows.canvas, sheets!.rooms.canvas]) {
+      if (sheet.width !== w) sheet.width = w;
+      if (sheet.height !== h) sheet.height = h;
+    }
+    sheets!.still = "";
     unit = Math.min(width / 9, height / 11);
     layout = width / height < 0.72 ? LAYOUTS.tall : LAYOUTS.wide;
     drawn = "";
@@ -250,7 +266,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     for (const element of all(`main :is(${TEXT}, img)`)) sight.observe(element);
 
     area = streets();
-    crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()));
+    const most = (width <= 760 ? 56 : 110) * (slow ? 0.6 : 1);
+    crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()), most);
   }
 
   const placed = (id: RoomId, up: number): PlacedRoom => ({
@@ -428,6 +445,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - last) / 1000);
+    checkPace(now - last);
     last = now;
     if (stale || canvas.clientWidth !== width || canvas.clientHeight !== height || window.innerHeight !== screen) measure();
 
@@ -467,12 +485,16 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const night = Math.max(look.night, dark * 0.95);
     const ground = mix(look.ground, mix(NIGHT_GROUND, look.ground, 0.22), dark * (1 - look.night * 0.8));
 
-    if (awake) walk += dt * 0.42;
+    if (awake && !(slow && !jump)) walk += dt * 0.42;
     const goal: Point = pointer ?? [
       width * (0.5 + 0.3 * Math.cos(walk - 2.2)),
       screen * (0.46 + 0.3 * Math.sin(walk - 2.2)),
     ];
     lamp = lamp && !calm.matches ? towards(lamp, goal, 1 - Math.exp(-dt * (pointer ? 11 : 2.5))) : goal;
+    if (pointer || jump || now - lastLight > DRIFT) {
+      light = lamp;
+      lastLight = now;
+    }
 
     turn = look.turn;
     const focal = unit * 12.4;
@@ -493,31 +515,37 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     colourBar(ground, night);
     if (frames++ % 6 === 0) coverBar(look, ground, night, state);
 
-    const cinema = look.up[0] > 0.01 && (night > 0.05 || look.lit > 0) ? Math.round(time * 30) : 0;
+    const cinema = look.up[0] > 0.01 && (night > 0.05 || look.lit > 0) ? css(filmLight(state.film, time)) : "";
     const helpdesk = look.up[2] > 0.01 && state.broken.length > 0 && Math.sin(time * 6) > -0.2;
     const standing = Math.max(...look.up);
     if (standing > 0.01) moveCrowd(dt, awake, state);
-    const picture = [
+    if (state !== drawnState) version++;
+    drawnState = state;
+    const still = [
       ...[look.x, look.y, look.cx, look.cy, look.scale, turn, look.lit, night, ...look.up, ...lifts].map((n) => n.toFixed(3)),
-      ...[...ground, ...lamp].map((n) => n.toFixed(1)),
-      ...blocks.map(({ shapes, height, strength }) => `${shapes[0][0]} ${height} ${strength}`),
-      standing > 0.01 ? `${time} ${position}` : "",
+      ...[...ground, ...light].map((n) => n.toFixed(1)),
       cinema,
       helpdesk,
+      version,
       new Date().getMinutes(),
     ].join();
-    if (picture === drawn && state === drawnState) return;
+    const picture = [
+      still,
+      ...blocks.map(({ shapes, height, strength }) => `${shapes[0][0]} ${height} ${strength}`),
+      standing > 0.01 ? `${time} ${position}` : "",
+    ].join();
+    if (picture === drawn) return;
     drawn = picture;
-    drawnState = state;
 
     const { up, lit } = look;
-    drawScene(g!, {
+    drawScene(sheets!, {
+      still,
       width,
       height,
       ratio,
       ground,
       night,
-      lamp,
+      lamp: light,
       reach: Math.hypot(width, screen) * lerp(0.72, 0.6, night),
       lens,
       lampHeight: look.lampHeight,
@@ -539,6 +567,15 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       font,
     });
     root.dataset.stage = "ready";
+  }
+
+  /** The first screen has the most to draw. A device that is too slow for it gets a simpler picture. */
+  function checkPace(length: number) {
+    if (slow || !jump || length > 250) return;
+    pace = lerp(pace || length, length, 0.06);
+    if (performance.now() - jump.start < jump.length * 0.8 || pace < TOO_LONG) return;
+    slow = true;
+    stale = true;
   }
 
   /* Headings and pictures */
@@ -772,6 +809,12 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       delete root.dataset.flying;
     },
   };
+}
+
+function makeSheets(canvas: HTMLCanvasElement): Sheets | null {
+  const page = canvas.getContext("2d", { alpha: false });
+  const [ground, shadows, rooms] = [false, false, true].map((alpha) => document.createElement("canvas").getContext("2d", { alpha }));
+  return page && ground && shadows && rooms && { page, ground, shadows, rooms, still: "" };
 }
 
 function boxAround(shape: Shape): Area {

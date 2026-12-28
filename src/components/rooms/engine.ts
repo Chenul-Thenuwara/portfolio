@@ -2,12 +2,14 @@ import { css, mix, rgb, under, type Rgb } from "./colour";
 import type { Person } from "./crowd";
 import { paintFloor, text } from "./floors";
 import {
+  area,
   centre,
   clamp,
   clockwise,
   crossing,
   distance,
   inset,
+  isDented,
   lerp,
   normal,
   smooth,
@@ -65,7 +67,21 @@ export interface Block {
   strength: number;
 }
 
+/** The picture on the page and the sheets it is put together from. */
+export interface Sheets {
+  page: CanvasRenderingContext2D;
+  /** The ground with the shadows of the rooms. */
+  ground: CanvasRenderingContext2D;
+  shadows: CanvasRenderingContext2D;
+  /** The rooms, with nothing around them. */
+  rooms: CanvasRenderingContext2D;
+  /** What the ground and the rooms were last drawn for. */
+  still: string;
+}
+
 export interface Scene {
+  /** Stays the same until something other than the people changes. */
+  still: string;
   width: number;
   height: number;
   ratio: number;
@@ -91,6 +107,7 @@ export interface Scene {
 
 const DAY_LIGHT: readonly Rgb[] = [[1, 1, 1], [0.97, 0.972, 0.98], [0.82, 0.84, 0.9]];
 const NIGHT_LIGHT: readonly Rgb[] = [[1, 0.98, 0.93], [0.58, 0.58, 0.74], [0.13, 0.15, 0.3]];
+const FULL_LIGHT: Rgb = [1, 1, 1];
 const ROOM_LIGHT: Rgb = [1, 0.95, 0.86];
 const DAY_SHADOW: Rgb = [0.65, 0.68, 0.8];
 const NIGHT_SHADOW: Rgb = [0.34, 0.35, 0.46];
@@ -108,13 +125,19 @@ const WALL_TOP_NIGHT = rgb("#8490d6");
 const NIGHT = rgb("#141a40");
 const BALL_RED = rgb("#e0262b");
 
+/** With fewer pixels than this for one step on the floor plan, small details can't be seen. */
+const TINY = 24;
+
 /** Light gets weaker with the distance from the lamp. */
 function lightAt(scene: Scene, point: Point): Rgb {
   return falloff(scene.night, distance(point, scene.lamp) / scene.reach);
 }
 
+let tones = { night: -1, light: DAY_LIGHT };
+
 function falloff(night: number, far: number): Rgb {
-  const [near, half, edge] = DAY_LIGHT.map((day, i) => mix(day, NIGHT_LIGHT[i], night));
+  if (tones.night !== night) tones = { night, light: DAY_LIGHT.map((day, i) => mix(day, NIGHT_LIGHT[i], night)) };
+  const [near, half, edge] = tones.light;
   const t = clamp(far);
   return t < 0.36 ? mix(near, half, t / 0.36) : mix(half, edge, (t - 0.36) / 0.64);
 }
@@ -151,6 +174,8 @@ interface Standing {
   edges: Edge[];
   middle: Point;
   anchor: Point;
+  /** Has a corner that points inwards. */
+  dented: boolean;
 }
 
 interface Built {
@@ -185,14 +210,16 @@ function placer({ at, turn }: PlacedRoom) {
   return ([x, y]: Point): Point => [at[0] + x * c - y * s, at[1] + x * s + y * c];
 }
 
-function stand(solid: Solid, place: (point: Point) => Point): Standing {
-  const shape = solid.shape.map(place);
-  return { solid, shape, edges: edgesOf(shape), middle: centre(shape), anchor: place(solid.anchor) };
+/** With `few`, round things get half as many corners. */
+function stand(solid: Solid, place: (point: Point) => Point, few: boolean): Standing {
+  const every = few && solid.shape.length > 14 ? 2 : 1;
+  const shape = solid.shape.filter((_, i) => i % every === 0).map(place);
+  return { solid, shape, edges: edgesOf(shape), middle: centre(shape), anchor: place(solid.anchor), dented: isDented(shape) };
 }
 
-function build(room: Room, placed: PlacedRoom, state: RoomState): Built {
+function build(room: Room, placed: PlacedRoom, state: RoomState, few: boolean): Built {
   const { top, right } = state.plot;
-  const key = `${placed.at} ${placed.turn.toFixed(4)} ${room.id === "L" ? `${top} ${right}` : ""}`;
+  const key = `${few} ${placed.at} ${placed.turn.toFixed(4)} ${room.id === "L" ? `${top} ${right}` : ""}`;
   const known = built.get(room.id);
   if (known?.key === key) return known.parts;
 
@@ -204,7 +231,7 @@ function build(room: Room, placed: PlacedRoom, state: RoomState): Built {
     inside,
     outer: edgesOf(outline, 1.7),
     inner: edgesOf(inside, 1.7, true),
-    furniture: room.furniture.map((solid) => stand(solid, place)),
+    furniture: ((few && room.sketch) || room.furniture).map((solid) => stand(solid, place, few)),
   };
   built.set(room.id, { key, parts });
   return parts;
@@ -212,37 +239,49 @@ function build(room: Room, placed: PlacedRoom, state: RoomState): Built {
 
 /** The walls of all rooms, for the people who walk around them. */
 export const wallsOf = (rooms: PlacedRoom[], state: RoomState): Shape[] =>
-  rooms.map((placed) => build(ROOMS[placed.id], placed, state).outline);
+  rooms.map((placed) => ROOMS[placed.id].outline(state).map(placer(placed)));
 
 /* Faces: everything upright, drawn from far to near */
 
 interface Face {
   far: number;
   path: Shape;
-  colour: Rgb;
-  /** A second colour at the other end of a long wall. */
-  end?: Rgb;
+  /** One colour, or several that go over into each other on the way between two points. */
+  colours: Rgb[];
+  from?: Point;
+  to?: Point;
 }
 
 function paintFaces(g: CanvasRenderingContext2D, faces: Face[]) {
   faces.sort((a, b) => b.far - a.far);
-  g.lineWidth = 0.8;
-  g.lineJoin = "round";
-  for (const { path, colour, end } of faces) {
-    let fill: string | CanvasGradient = css(colour);
-    if (end && Math.abs(colour[0] - end[0]) + Math.abs(colour[2] - end[2]) > 5) {
-      fill = g.createLinearGradient(path[0][0], path[0][1], path[1][0], path[1][1]);
-      fill.addColorStop(0, css(colour));
-      fill.addColorStop(1, css(end));
+  for (const { path, colours, from, to } of faces) {
+    const [first] = colours;
+    let fill: string | CanvasGradient = css(first);
+    if (from && to && colours.some((other) => Math.abs(first[0] - other[0]) + Math.abs(first[2] - other[2]) > 5)) {
+      const slope = g.createLinearGradient(from[0], from[1], to[0], to[1]);
+      colours.forEach((stop, i) => slope.addColorStop(i / (colours.length - 1), css(stop)));
+      fill = slope;
     }
     g.fillStyle = fill;
-    g.strokeStyle = fill;
     g.beginPath();
-    trace(g, path);
-    g.closePath();
+    traceLarger(g, path);
     g.fill();
-    g.stroke();
   }
+}
+
+/** Traces a face a little larger than it is, or the ground would shine through where two of them meet. */
+function traceLarger(g: CanvasRenderingContext2D, shape: Shape) {
+  const by = area(shape) < 0 ? -0.4 : 0.4;
+  let before = normal(shape[shape.length - 1], shape[0]);
+  shape.forEach((point, i) => {
+    const after = normal(point, shape[(i + 1) % shape.length]);
+    const k = by / Math.max(0.5, 1 + before[0] * after[0] + before[1] * after[1]);
+    const x = point[0] + (before[0] + after[0]) * k;
+    const y = point[1] + (before[1] + after[1]) * k;
+    if (i) g.lineTo(x, y);
+    else g.moveTo(x, y);
+    before = after;
+  });
 }
 
 /** Only sides that face the point below the camera can be seen. */
@@ -256,60 +295,118 @@ const upright = (lens: Lens, { a, b }: Edge, from: number, to: number): Shape =>
   lens.toScreen(a, to),
 ];
 
-/** 1 when a wall looks straight at the lamp, 0 when it looks away. */
-function facing(at: Point, out: Point, lamp: Point): number {
-  const x = lamp[0] - at[0];
-  const y = lamp[1] - at[1];
-  return Math.max(0, (out[0] * x + out[1] * y) / (Math.hypot(x, y) || 1));
+/** The direction from one point to another, one step long. */
+function direction(from: Point, to: Point): Point {
+  const d = distance(from, to) || 1;
+  return [(to[0] - from[0]) / d, (to[1] - from[1]) / d];
 }
 
-/** Adds the outline of a shadow: the shape, its far end, and the strip between them. */
-function castShadow(g: CanvasRenderingContext2D, lens: Lens, shape: Shape, height: number, lamp: Point, lampHeight: number) {
+/** 1 when a wall looks straight at the lamp, 0 when it looks away. */
+function facing(at: Point, out: Point, lamp: Point): number {
+  const [x, y] = direction(at, lamp);
+  return Math.max(0, out[0] * x + out[1] * y);
+}
+
+/** Where the shadow of the top falls. */
+function tipOf(shape: Shape, height: number, lamp: Point, lampHeight: number): Point[] {
   const k = height / (lampHeight - height);
-  const tip = shape.map(([x, y]): Point => [x + (x - lamp[0]) * k, y + (y - lamp[1]) * k]);
+  return shape.map(([x, y]) => [x + (x - lamp[0]) * k, y + (y - lamp[1]) * k]);
+}
+
+/** Adds the shadow of thin walls along an outline: a strip from each piece to where its top falls. */
+function traceStrips(g: CanvasRenderingContext2D, lens: Lens, shape: Shape, tip: Shape) {
   shape.forEach((point, i) => {
     const next = (i + 1) % shape.length;
     trace(g, clockwise([point, shape[next], tip[next], tip[i]]).map((p) => lens.toScreen(p)));
   });
-  return tip;
+}
+
+/**
+ * One outline around a thing without dents that is pulled away from a point, from `near` to `far`.
+ * Shadows are pulled away from the lamp, and tall things from the point below the camera.
+ */
+function pulled(shape: Shape, from: Point, near: Shape, far: Shape): Shape {
+  const away = shape.map((point, i) => {
+    const out = normal(point, shape[(i + 1) % shape.length]);
+    return out[0] * (point[0] - from[0]) + out[1] * (point[1] - from[1]) > 0;
+  });
+  return shape.flatMap((_, i) => {
+    const before = away[(i || shape.length) - 1];
+    if (before === away[i]) return [before ? far[i] : near[i]];
+    return before ? [far[i], near[i]] : [near[i], far[i]];
+  });
 }
 
 /* The scene */
 
-export function drawScene(g: CanvasRenderingContext2D, scene: Scene) {
+export function drawScene(sheets: Sheets, scene: Scene) {
+  const { page } = sheets;
   const { ratio, width, height } = scene;
-  g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = "source-over";
-  g.fillStyle = lampFill(g, scene, scene.ground);
-  g.fillRect(0, 0, width, height);
+  page.setTransform(ratio, 0, 0, ratio, 0, 0);
 
   const rooms = scene.rooms.filter((room) => room.up > 0.01);
-  if (rooms.length) drawRooms(g, scene, rooms);
-  if (scene.blocks.length) drawBlocks(g, scene);
+  if (rooms.length) {
+    if (sheets.still !== scene.still) drawRooms(sheets, scene, rooms);
+    page.drawImage(sheets.ground.canvas, 0, 0, width, height);
+    if (scene.crowd > 0.01) drawPeople(page, scene, rooms);
+    page.drawImage(sheets.rooms.canvas, 0, 0, width, height);
+  } else {
+    page.fillStyle = lampFill(page, scene, scene.ground);
+    page.fillRect(0, 0, width, height);
+  }
+  sheets.still = scene.still;
+  if (scene.blocks.length) drawBlocks(page, scene);
 }
 
 /** A sinking room takes on the colour of the ground. */
 const solidity = (room: PlacedRoom) => smooth(room.up * 1.6);
 
-function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[]) {
-  const { lens, state, time, night, lampHeight } = scene;
+const wallOf = ({ id, up, lift }: PlacedRoom) => ROOMS[id].wall * up * (1 + lift * 0.4);
+
+const shadowTone = (night: number) => mix(DAY_SHADOW, NIGHT_SHADOW, night);
+
+/** Draws the ground and the rooms on their own sheets. People fit in between: they never stand in front of a wall. */
+function drawRooms({ ground, shadows, rooms: g }: Sheets, scene: Scene, rooms: PlacedRoom[]) {
+  const { lens, state, time, night, lampHeight, width, height, ratio } = scene;
   const lamp = lens.toWorld(scene.lamp);
+  const few = lens.scale() < TINY;
   const parts = rooms.map((placed) => {
     const room = ROOMS[placed.id];
     const place = placer(placed);
-    const shell = build(room, placed, state);
-    const moving = room.moving?.(state, time).map((solid) => stand(solid, place)) ?? [];
-    return {
-      placed,
-      room,
-      place,
-      shell,
-      furniture: [...shell.furniture, ...moving],
-      wall: room.wall * placed.up * (1 + placed.lift * 0.4),
-    };
+    const shell = build(room, placed, state, few);
+    const moving = room.moving?.(state, time).map((solid) => stand(solid, place, few)) ?? [];
+    return { placed, room, place, shell, furniture: [...shell.furniture, ...moving], wall: wallOf(placed) };
   });
 
+  // Shadows have a sheet of their own, so they don't add up where they overlap.
+  shadows.setTransform(ratio, 0, 0, ratio, 0, 0);
+  shadows.fillStyle = "#ffffff";
+  shadows.fillRect(0, 0, width, height);
+  shadows.fillStyle = css(under([255, 255, 255], shadowTone(night)));
+  for (const { placed, shell, furniture, wall } of parts) {
+    shadows.beginPath();
+    traceStrips(shadows, lens, shell.outline, tipOf(shell.outline, wall, lamp, lampHeight));
+    for (const { solid, shape, dented } of furniture) {
+      if (solid.base) continue;
+      const tip = tipOf(shape, solid.height * placed.up, lamp, lampHeight);
+      if (dented) traceStrips(shadows, lens, shape, tip);
+      trace(shadows, (dented ? tip : pulled(shape, lamp, shape, tip)).map((point) => lens.toScreen(point)));
+    }
+    shadows.fill();
+  }
+  const paintShadows = (g: CanvasRenderingContext2D) => {
+    g.globalCompositeOperation = "multiply";
+    g.drawImage(shadows.canvas, 0, 0, width, height);
+    g.globalCompositeOperation = "source-over";
+  };
+
+  ground.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ground.fillStyle = lampFill(ground, scene, scene.ground);
+  ground.fillRect(0, 0, width, height);
+  paintShadows(ground);
+
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.clearRect(0, 0, width, height);
   for (const { placed, room, shell } of parts) {
     g.save();
     g.beginPath();
@@ -318,32 +415,11 @@ function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[
     paintGround(g, scene, placed, room);
     if (placed.id === "C") paintFilm(g, scene, placed);
     paintCorners(g, scene, shell.inside);
+    paintShadows(g);
     g.restore();
   }
 
-  g.globalCompositeOperation = "multiply";
-  g.fillStyle = css(under([255, 255, 255], mix(DAY_SHADOW, NIGHT_SHADOW, night)));
-  g.beginPath();
-  for (const { placed, shell, furniture, wall } of parts) {
-    castShadow(g, lens, shell.outline, wall, lamp, lampHeight);
-    for (const { solid, shape } of furniture) {
-      if (solid.base) continue;
-      const tip = castShadow(g, lens, shape, solid.height * placed.up, lamp, lampHeight);
-      trace(g, clockwise(tip).map((point) => lens.toScreen(point)));
-    }
-  }
-  const people = scene.crowd > 0.01 ? peopleIn(scene) : [];
-  for (const person of people) trace(g, shadowOf(person, lens, lamp, lampHeight));
-  g.fill();
-  paintTorches(g, scene, people);
-  g.globalCompositeOperation = "source-over";
-
   const faces: Face[] = [];
-  for (const person of people) {
-    const { at, height } = person;
-    const covered = parts.some(({ shell, wall }) => inShadow(at, height, shell.outline, wall, lamp, lampHeight));
-    addPerson(faces, scene, person, lamp, covered);
-  }
   for (const { placed, room, shell, furniture, wall } of parts) {
     const own = placed.lit;
     const strength = solidity(placed);
@@ -358,37 +434,47 @@ function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[
         const path = upright(lens, edge, 0, wall);
         const at = (point: Point, corner: Point) =>
           tone(mix(shade, lit, smooth(facing(point, edge.out, lamp) * 1.45)), corner, own);
-        faces.push({
-          far: distance(edge.middle, [lens.x, lens.y]),
-          path,
-          colour: at(edge.a, path[0]),
-          end: at(edge.b, path[1]),
-        });
+        const colours = [at(edge.a, path[0]), at(edge.b, path[1])];
+        faces.push({ far: distance(edge.middle, [lens.x, lens.y]), path, colours, from: path[0], to: path[1] });
       }
     };
     wallFaces(shell.outer, scene.ground, 0);
     wallFaces(shell.inner, room.floor, own * 0.85);
 
-    for (const { solid, shape, edges, middle, anchor } of furniture) {
+    for (const { solid, shape, edges, middle, anchor, dented } of furniture) {
       const height = solid.height * placed.up;
       const far = distance(anchor, [lens.x, lens.y]) - solid.order * 0.01;
       const screen = lens.toScreen(middle, height);
       const shadowed = !solid.glows && inShadow(middle, height, shell.outline, wall, lamp, lampHeight);
-      const dark = shadowed ? mix([1, 1, 1], mix(DAY_SHADOW, NIGHT_SHADOW, night), 0.85 * (1 - own * 0.6)) : ([1, 1, 1] as const);
+      const dark = shadowed ? mix(FULL_LIGHT, shadowTone(night), 0.85 * (1 - own * 0.6)) : FULL_LIGHT;
       const paint = (colour: Rgb): Rgb =>
         solid.glows
           ? mix(scene.ground, colour, strength)
           : tone(under(mix(colour, NIGHT, night * 0.3 * (1 - own)), dark), screen, own * 0.9);
+      const side = (at: Point, out: Point) => paint(mix(solid.side, solid.top, 0.55 * facing(at, out, lamp)));
 
-      for (const edge of edges) {
-        if (!visible(edge, lens)) continue;
+      const top = shape.map((point) => lens.toScreen(point, height));
+      const feet = shape.map((point) => lens.toScreen(point, solid.base * placed.up));
+      const size = distance(top[0], screen);
+      const flat = distance(top[0], feet[0]) < 1.2;
+      if (!dented && (flat || (shape.length > 6 && size < 24))) {
+        // Small on the screen: one face is enough for all sides.
+        const [x, y] = direction(middle, [lens.x, lens.y]);
         faces.push({
           far,
-          path: upright(lens, edge, solid.base * placed.up, height),
-          colour: paint(mix(solid.side, solid.top, 0.55 * facing(edge.middle, edge.out, lamp))),
+          path: pulled(shape, [lens.x, lens.y], feet, top),
+          colours: (flat ? [[x, y]] : [[-y, x], [x, y], [y, -x]]).map(([i, j]) => side(middle, [i, j])),
+          from: [screen[0] - y * size, screen[1] + x * size],
+          to: [screen[0] + y * size, screen[1] - x * size],
+        });
+      } else {
+        edges.forEach((edge, i) => {
+          if (!visible(edge, lens)) return;
+          const next = (i + 1) % shape.length;
+          faces.push({ far, path: [feet[i], feet[next], top[next], top[i]], colours: [side(edge.middle, edge.out)] });
         });
       }
-      faces.push({ far: far - 0.001, path: shape.map((point) => lens.toScreen(point, height)), colour: paint(solid.top) });
+      faces.push({ far: far - 0.001, path: top, colours: [paint(solid.top)] });
     }
   }
   paintFaces(g, faces);
@@ -402,30 +488,30 @@ function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[
     g.fill("evenodd");
   }
 
+  const dusk = smooth((night - 0.35) * 1.6);
   for (const { placed, place, room, shell, wall } of parts) {
     if (placed.id === "U") paintBall(g, scene, placed, place(trackAt(state.story)));
-    const dusk = smooth((night - 0.35) * 1.6);
-    if (room.glows) {
-      g.save();
-      g.beginPath();
-      trace(g, shell.outline.map((point) => lens.toScreen(point, wall)));
-      g.clip();
-      g.globalCompositeOperation = "screen";
-      for (const glow of room.glows(state, time)) {
-        const on = Math.max(placed.lit, glow.off ? 0 : lerp(glow.day ?? 0, 1, dusk));
-        if (on < 0.02) continue;
-        const [x, y] = lens.toScreen(place(glow.at), glow.z);
-        const radius = glow.radius * lens.scale(glow.z);
-        const fill = g.createRadialGradient(x, y, 0, x, y, radius);
-        const strength = glow.strength * on * solidity(placed);
-        fill.addColorStop(0, css(glow.colour, strength));
-        fill.addColorStop(0.45, css(glow.colour, strength * 0.38));
-        fill.addColorStop(1, css(glow.colour, 0));
-        g.fillStyle = fill;
-        g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-      }
-      g.restore();
+    const glows = (room.glows?.(state, time) ?? [])
+      .map((glow) => ({ ...glow, on: Math.max(placed.lit, glow.off ? 0 : lerp(glow.day ?? 0, 1, dusk)) }))
+      .filter(({ on }) => on > 0.02);
+    if (!glows.length) continue;
+    g.save();
+    g.beginPath();
+    trace(g, shell.outline.map((point) => lens.toScreen(point, wall)));
+    g.clip();
+    g.globalCompositeOperation = "screen";
+    for (const glow of glows) {
+      const [x, y] = lens.toScreen(place(glow.at), glow.z);
+      const radius = glow.radius * lens.scale(glow.z);
+      const fill = g.createRadialGradient(x, y, 0, x, y, radius);
+      const strength = glow.strength * glow.on * solidity(placed);
+      fill.addColorStop(0, css(glow.colour, strength));
+      fill.addColorStop(0.45, css(glow.colour, strength * 0.38));
+      fill.addColorStop(1, css(glow.colour, 0));
+      g.fillStyle = fill;
+      g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
+    g.restore();
   }
 }
 
@@ -483,13 +569,37 @@ function shadowOf({ person: { at, size }, up }: Walker, lens: Lens, lamp: Point,
   ]);
 }
 
+function drawPeople(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[]) {
+  const { lens, night, lampHeight } = scene;
+  const lamp = lens.toWorld(scene.lamp);
+  const people = peopleIn(scene);
+
+  // Darken keeps their shadows from adding up with those of the rooms.
+  g.globalCompositeOperation = "darken";
+  g.fillStyle = lampFill(g, scene, under(scene.ground, shadowTone(night)));
+  g.beginPath();
+  for (const person of people) trace(g, shadowOf(person, lens, lamp, lampHeight));
+  g.fill();
+  paintTorches(g, scene, people);
+  g.globalCompositeOperation = "source-over";
+
+  const walls = wallsOf(rooms, scene.state);
+  const faces: Face[] = [];
+  for (const person of people) {
+    const covered = walls.some((wall, i) => inShadow(person.at, person.height, wall, wallOf(rooms[i]), lamp, lampHeight));
+    addPerson(faces, scene, person, lamp, covered);
+  }
+  paintFaces(g, faces);
+}
+
 function addPerson(faces: Face[], scene: Scene, walker: Walker, lamp: Point, covered: boolean) {
   const { lens, night, ground } = scene;
   const { person, at, up } = walker;
   const far = distance(at, [lens.x, lens.y]);
-  const shade = covered ? mix([1, 1, 1], mix(DAY_SHADOW, NIGHT_SHADOW, night), 0.85) : ([1, 1, 1] as const);
+  const shade = covered ? mix(FULL_LIGHT, shadowTone(night), 0.85) : FULL_LIGHT;
   const light = under(mix(lightAt(scene, lens.toScreen(at)), ROOM_LIGHT, night * 0.18), shade);
   const paint = (colour: Rgb): Rgb => under(mix(ground, mix(colour, NIGHT, night * 0.22), up), light);
+  const add = (order: number, path: Shape, colour: Rgb) => faces.push({ far: far + order * 0.001, path, colours: [colour] });
 
   // The camera is above the middle, so what shows of a body is the side that faces the middle.
   const lean: Point = far > 0.01 ? [(at[0] - lens.x) / far, (at[1] - lens.y) / far] : [0, 1];
@@ -499,30 +609,28 @@ function addPerson(faces: Face[], scene: Scene, walker: Walker, lamp: Point, cov
     const at = ([x, y]: Point, z: number, w: number) => lens.toScreen([x - lean[1] * w, y + lean[0] * w], z * LEAN * person.size * up);
     return [at(from, low, -thin), at(from, low, thin), at(to, high, wide), at(to, high, -wide)];
   };
+  // Nobody can count the arms and corners of somebody who is a few pixels wide.
+  const tiny = lens.scale() < TINY;
+  const sides = tiny ? 6 : 10;
+  const flat = (ahead: number, along: number, across: number, z: number): Shape =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = (TURN * i) / sides;
+      return lens.toScreen(beside(walker, ahead + Math.cos(angle) * along, Math.sin(angle) * across), z * LEAN * person.size * up);
+    });
 
   const step = Math.sin(person.stride) * 0.24 * clamp(person.pace / 0.8);
   for (const leg of [-1, 1]) {
     const foot = beside(walker, step * leg, 0.1 * leg);
     const hip = beside(walker, 0, 0.08 * leg);
-    faces.push({ far: far + 0.004, path: upTo(foot, 0, hip, HIPS + 0.08, 0.075, 0.1), colour: under(paint(person.trousers), dim) });
+    add(4, upTo(foot, 0, hip, HIPS + 0.08, 0.075, 0.1), under(paint(person.trousers), dim));
   }
-  faces.push({ far: far + 0.003, path: upTo(at, HIPS - 0.08, at, SHOULDERS, 0.17, 0.2), colour: under(paint(person.coat), dim) });
-
-  const flat = (ahead: number, along: number, across: number, z: number, sides: number): Shape =>
-    Array.from({ length: sides }, (_, i) => {
-      const angle = (TURN * i) / sides;
-      return lens.toScreen(beside(walker, ahead + Math.cos(angle) * along, Math.sin(angle) * across), z * LEAN * person.size * up);
-    });
-  for (const arm of [-1, 1]) {
+  add(3, upTo(at, HIPS - 0.08, at, SHOULDERS, 0.17, 0.2), under(paint(person.coat), dim));
+  for (const arm of tiny ? [] : [-1, 1]) {
     const hand = beside(walker, -step * arm * 0.8 + 0.04, 0.27 * arm);
-    faces.push({
-      far: far + 0.002,
-      path: upTo(hand, HIPS, beside(walker, 0, 0.24 * arm), SHOULDERS, 0.045, 0.06),
-      colour: under(paint(person.coat), [side * 0.88, side * 0.88, side * 0.92]),
-    });
+    add(2, upTo(hand, HIPS, beside(walker, 0, 0.24 * arm), SHOULDERS, 0.045, 0.06), under(paint(person.coat), [side * 0.88, side * 0.88, side * 0.92]));
   }
-  faces.push({ far: far + 0.001, path: flat(0, 0.15, 0.29, SHOULDERS, 10), colour: paint(person.coat) });
-  faces.push({ far, path: flat(0.03, 0.15, 0.13, HEAD, 10), colour: paint(person.hair) });
+  add(1, flat(0, 0.15, 0.29, SHOULDERS), paint(person.coat));
+  add(0, flat(0.03, 0.15, 0.13, HEAD), paint(person.hair));
 }
 
 let torchlight: HTMLCanvasElement | null = null;
@@ -649,11 +757,12 @@ function drawBlocks(g: CanvasRenderingContext2D, scene: Scene) {
   }));
 
   g.globalCompositeOperation = "multiply";
-  g.fillStyle = css(under([255, 255, 255], mix(DAY_SHADOW, NIGHT_SHADOW, night)));
+  g.fillStyle = css(under([255, 255, 255], shadowTone(night)));
   g.beginPath();
   for (const { block, feet } of standing) {
     for (const shape of feet) {
-      const tip = castShadow(g, lens, shape, block.height, lamp, blockLampHeight);
+      const tip = tipOf(shape, block.height, lamp, blockLampHeight);
+      traceStrips(g, lens, shape, tip);
       trace(g, clockwise(shape));
       trace(g, clockwise(tip));
     }
@@ -671,12 +780,8 @@ function drawBlocks(g: CanvasRenderingContext2D, scene: Scene) {
         const path = upright(lens, edge, 0, block.height);
         const at = (point: Point, corner: Point) =>
           under(mix(shade, lit, smooth(facing(point, edge.out, lamp) * 1.45)), mix(lightAt(scene, corner), ROOM_LIGHT, night * 0.4));
-        faces.push({
-          far: distance(edge.middle, [lens.x, lens.y]),
-          path,
-          colour: at(edge.a, path[0]),
-          end: at(edge.b, path[1]),
-        });
+        const colours = [at(edge.a, path[0]), at(edge.b, path[1])];
+        faces.push({ far: distance(edge.middle, [lens.x, lens.y]), path, colours, from: path[0], to: path[1] });
       }
     }
   }

@@ -46,6 +46,8 @@ export interface Room {
   view: { width: number; height: number; middle: Point; turn: number };
   outline: (state: RoomState) => Shape;
   furniture: readonly Solid[];
+  /** The same with less in it, for when the room is tiny on the screen. */
+  sketch?: readonly Solid[];
   /** Furniture that changes with the time or with what the visitor does. */
   moving?: (state: RoomState, time: number) => Solid[];
   glows?: (state: RoomState, time: number) => Glow[];
@@ -96,12 +98,14 @@ export function filmLight(film: number, time: number): Rgb {
 /** The middle of the cinema screen, for the switch on top of it. */
 export const SCREEN: { at: Point; z: number } = { at: [1.18, 0], z: 2.25 };
 
-function seats(): Solid[] {
+const STAGE = solid(box(0.72, 0, 0.7, 3.3), 0.14, "#4a0d1a", "#30060f");
+
+function seats(wide = 0.5): Solid[] {
   const rows: Solid[] = [];
   const first = 0.93;
   const aisle = Math.PI - 0.1;
   for (const radius of [2.96, 3.66, 4.36]) {
-    const count = Math.floor((aisle - first) / (0.5 / radius));
+    const count = Math.floor((aisle - first) / (wide / radius));
     for (let i = 0; i <= count; i++) {
       const angle = first + ((aisle - first) * i) / count;
       for (const a of [angle, TURN - angle]) {
@@ -109,8 +113,8 @@ function seats(): Solid[] {
         rows.push(
           ...group(
             [radius * c, radius * s],
-            solid(box(radius * c, radius * s, 0.36, 0.42, a), 0.32, "#e2374f", "#a3172f"),
-            solid(box((radius + 0.2) * c, (radius + 0.2) * s, 0.1, 0.44, a), 0.6, "#c4263f", "#8c1228"),
+            solid(box(radius * c, radius * s, 0.36, wide - 0.08, a), 0.32, "#e2374f", "#a3172f"),
+            solid(box((radius + 0.2) * c, (radius + 0.2) * s, 0.1, wide - 0.06, a), 0.6, "#c4263f", "#8c1228"),
           ),
         );
       }
@@ -358,7 +362,8 @@ export const ROOMS: Record<RoomId, Room> = {
     lampHeight: 8,
     view: { width: 9.4, height: 10.4, middle: [-0.5, 0], turn: 0 },
     outline: () => C_OUTLINE,
-    furniture: [...seats(), solid(box(0.72, 0, 0.7, 3.3), 0.14, "#4a0d1a", "#30060f")],
+    furniture: [...seats(), STAGE],
+    sketch: [...seats(0.9), STAGE],
     moving: ({ film }, time) => {
       const light = mix(filmLight(film, time), [255, 255, 255], 0.25);
       return [solid(box(...SCREEN.at, 0.14, 3.1), SCREEN.z, light, light, { glows: true })];

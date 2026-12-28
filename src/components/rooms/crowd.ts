@@ -140,9 +140,9 @@ export class Crowd {
   people: Person[] = [];
 
   /** Makes sure the area has the right number of people. */
-  settle(area: Area, walls: Shape[]) {
+  settle(area: Area, walls: Shape[], most: number) {
     const size = (area.right - area.left) * (area.bottom - area.top);
-    const count = Math.round(clamp(size * PEOPLE_PER_UNIT, 24, 110));
+    const count = Math.round(clamp(size * PEOPLE_PER_UNIT, 24, most));
     this.people = this.people.filter(({ at }) => within(area, at)).slice(0, count);
     while (this.people.length < count) this.people.push(newPerson(keepOut(walls, somewhere(area))));
   }

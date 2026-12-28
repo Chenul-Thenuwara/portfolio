@@ -99,6 +99,15 @@ export function ribbon(line: Shape, width: number): Point[] {
   return [...left, ...right];
 }
 
+/** True when a clockwise shape has a corner that points inwards. */
+export function isDented(shape: Shape): boolean {
+  return shape.some((a, i) => {
+    const b = shape[(i + 1) % shape.length];
+    const c = shape[(i + 2) % shape.length];
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-6;
+  });
+}
+
 export function contains(shape: Shape, [x, y]: Point): boolean {
   let inside = false;
   shape.forEach((a, i) => {
