@@ -1,6 +1,7 @@
 import { layoutWord } from "./alphabet";
 import { css, luminance, mix, rgb, type Rgb } from "./colour";
-import { drawScene, Lens, type Block } from "./engine";
+import { Crowd, type Area } from "./crowd";
+import { drawScene, Lens, wallsOf, type Block, type PlacedRoom } from "./engine";
 import { clamp, distance, lerp, roundedBox, smooth, type Point, type Shape } from "./geometry";
 import {
   BALL,
@@ -29,6 +30,7 @@ import { getRoomState, setPlace, type RoomState } from "./state";
  *   data-word                                 a heading that stands up as block letters
  *   data-slab                                 a picture that stands up as a block, with its height in px
  *   data-opens                                a picture that opens out of a thing in a room
+ *   data-quiet                                text that the people on the ground walk around
  *   data-spot                                 a control that sits on top of a thing in a room
  */
 export interface Stage {
@@ -146,6 +148,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let words: { element: HTMLElement; pieces: Shape[]; caption: Element | null }[] = [];
   let pictures: Picture[] = [];
   let spots: HTMLElement[] = [];
+  let texts: HTMLElement[] = [];
+
+  const crowd = new Crowd();
+  let area: Area = { left: 0, top: 0, right: 0, bottom: 0 };
 
   let look: Look | null = null;
   let jump: { from: Look; start: number; length: number; flight: number } | null = null;
@@ -228,6 +234,63 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       opens: (slot.dataset.opens as RoomId) ?? null,
     }));
     spots = all("[data-spot]");
+    texts = all("[data-quiet], [data-caption]");
+
+    area = streets();
+    crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()));
+  }
+
+  const placed = (id: RoomId, up: number): PlacedRoom => ({
+    id,
+    at: layout.at[id],
+    turn: id === "N" ? turn : 0,
+    up,
+    lift: 0,
+    lit: 0,
+  });
+
+  /** All the ground that shows around the name, and a little more. */
+  function streets(): Area {
+    const shot = shots.find(({ kind }) => kind === "name");
+    let look = { cx: width / 2, cy: screen / 2, scale: Math.min(width / layout.width, screen / layout.height) * 0.8 };
+    if (shot) {
+      const [box, pin] = [shot.frame.getBoundingClientRect(), shot.pin.getBoundingClientRect()];
+      look = {
+        cx: box.left + box.width / 2,
+        cy: box.top - pin.top + box.height / 2,
+        scale: Math.max(1, Math.min(box.width / layout.width, box.height / layout.height)),
+      };
+    }
+    const more = 4;
+    return {
+      left: -look.cx / look.scale - more,
+      right: (width - look.cx) / look.scale + more,
+      top: -look.cy / look.scale - more,
+      bottom: (screen - look.cy) / look.scale + more,
+    };
+  }
+
+  /** Where text covers the ground, seen from the ground. */
+  function textOnGround(): Area[] {
+    const pad = 20;
+    const bar = { left: 0, right: width, top: -400, bottom: 62 };
+    const boxes = texts.map((element) => element.getBoundingClientRect()).filter((box) => box.width && box.bottom > 0 && box.top < screen);
+    return [bar, ...boxes].map((box) => {
+      const [left, top] = lens.toWorld([box.left - pad, box.top - pad]);
+      const [right, bottom] = lens.toWorld([box.right + pad, box.bottom + pad]);
+      return { left, top, right, bottom };
+    });
+  }
+
+  function moveCrowd(dt: number, awake: boolean, state: RoomState) {
+    const covered = textOnGround();
+    const busy = ([x, y]: Point) =>
+      covered.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+    if (calm.matches) crowd.still(busy);
+    else if (awake && lamp) {
+      const walls = wallsOf(ROOM_IDS.map((id) => placed(id, 0)), state);
+      crowd.walk(dt, { area, walls, lamp: lens.toWorld(lamp), busy });
+    }
   }
 
   /* What the camera does */
@@ -419,10 +482,13 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
     const cinema = look.up[0] > 0.01 && (night > 0.05 || look.lit > 0) ? Math.round(time * 30) : 0;
     const helpdesk = look.up[2] > 0.01 && state.broken.length > 0 && Math.sin(time * 6) > -0.2;
+    const standing = Math.max(...look.up);
+    if (standing > 0.01) moveCrowd(dt, awake, state);
     const picture = [
       ...[look.x, look.y, look.cx, look.cy, look.scale, turn, look.lit, night, ...look.up, ...lifts].map((n) => n.toFixed(3)),
       ...[...ground, ...lamp].map((n) => n.toFixed(1)),
       ...blocks.map(({ shapes, height, strength }) => `${shapes[0][0]} ${height} ${strength}`),
+      standing > 0.01 ? `${time} ${position}` : "",
       cinema,
       helpdesk,
       new Date().getMinutes(),
@@ -450,6 +516,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         lift: lifts[i],
         lit: Math.max(lit, dark * 0.35),
       })),
+      people: crowd.people,
+      crowd: standing,
       blocks,
       blockLens: new Lens(width / 2, screen / 2, width / 2, screen / 2, unit * 15.5, unit * 15.5),
       blockLampHeight: unit * 9,
@@ -631,6 +699,12 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const finger = event.touches[0];
     if (finger) follow(finger.clientX, finger.clientY);
   };
+  /** A click on the empty ground makes everybody run. */
+  const click = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    if (!look || target?.closest("a, button, input, [data-spot], [data-quiet], [data-caption]")) return;
+    crowd.startle(lens.toWorld([event.clientX, event.clientY]));
+  };
   const lift = () => letGo(1800);
   const leave = () => letGo(400);
   const wake = () => {
@@ -645,6 +719,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   window.addEventListener("pointerdown", move, quiet);
   window.addEventListener("touchmove", touch, quiet);
   window.addEventListener("touchend", lift, quiet);
+  window.addEventListener("click", click);
   window.addEventListener("keydown", wake, quiet);
   root.addEventListener("pointerleave", leave);
   watcher.observe(document.body);
@@ -666,6 +741,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       window.removeEventListener("pointerdown", move);
       window.removeEventListener("touchmove", touch);
       window.removeEventListener("touchend", lift);
+      window.removeEventListener("click", click);
       window.removeEventListener("keydown", wake);
       root.removeEventListener("pointerleave", leave);
       delete root.dataset.stage;

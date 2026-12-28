@@ -1,4 +1,5 @@
 import { css, mix, rgb, under, type Rgb } from "./colour";
+import type { Person } from "./crowd";
 import { paintFloor, text } from "./floors";
 import {
   centre,
@@ -76,6 +77,9 @@ export interface Scene {
   lens: Lens;
   lampHeight: number;
   rooms: PlacedRoom[];
+  people: Person[];
+  /** 0 when the ground has nobody on it, 1 when they all stand. */
+  crowd: number;
   blocks: Block[];
   /** The camera above headings and pictures, in pixels. */
   blockLens: Lens;
@@ -206,6 +210,10 @@ function build(room: Room, placed: PlacedRoom, state: RoomState): Built {
   return parts;
 }
 
+/** The walls of all rooms, for the people who walk around them. */
+export const wallsOf = (rooms: PlacedRoom[], state: RoomState): Shape[] =>
+  rooms.map((placed) => build(ROOMS[placed.id], placed, state).outline);
+
 /* Faces: everything upright, drawn from far to near */
 
 interface Face {
@@ -324,10 +332,18 @@ function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[
       trace(g, clockwise(tip).map((point) => lens.toScreen(point)));
     }
   }
+  const people = scene.crowd > 0.01 ? peopleIn(scene) : [];
+  for (const person of people) trace(g, shadowOf(person, lens, lamp, lampHeight));
   g.fill();
+  paintTorches(g, scene, people);
   g.globalCompositeOperation = "source-over";
 
   const faces: Face[] = [];
+  for (const person of people) {
+    const { at, height } = person;
+    const covered = parts.some(({ shell, wall }) => inShadow(at, height, shell.outline, wall, lamp, lampHeight));
+    addPerson(faces, scene, person, lamp, covered);
+  }
   for (const { placed, room, shell, furniture, wall } of parts) {
     const own = placed.lit;
     const strength = solidity(placed);
@@ -411,6 +427,130 @@ function drawRooms(g: CanvasRenderingContext2D, scene: Scene, rooms: PlacedRoom[
       g.restore();
     }
   }
+}
+
+/* People */
+
+interface Walker {
+  person: Person;
+  at: Point;
+  /** 0 is flat on the ground, 1 is standing. */
+  up: number;
+  height: number;
+}
+
+const HEAD = 1.62;
+const SHOULDERS = 1.36;
+const HIPS = 0.8;
+/** From this high up, real heights make people near the edge look as if they lie down. */
+const LEAN = 0.5;
+
+function peopleIn({ people, crowd, lens, width, height }: Scene): Walker[] {
+  return people.flatMap((person) => {
+    const up = smooth(crowd * person.shown);
+    const [x, y] = lens.toScreen(person.at);
+    const edge = lens.scale() * 4;
+    if (up < 0.02 || x < -edge || y < -edge || x > width + edge || y > height + edge) return [];
+    return [{ person, at: person.at, up, height: HEAD * person.size * up }];
+  });
+}
+
+/** A place next to somebody: `ahead` where they look, `side` to their right, `z` above the ground. */
+const beside = ({ person: { at, angle, size } }: Walker, ahead: number, side: number): Point => {
+  const [c, s] = [Math.cos(angle) * size, Math.sin(angle) * size];
+  return [at[0] + ahead * c - side * s, at[1] + ahead * s + side * c];
+};
+
+function shadowOf({ person: { at, size }, up }: Walker, lens: Lens, lamp: Point, lampHeight: number): Shape {
+  const d = distance(at, lamp) || 1;
+  const away: Point = [(at[0] - lamp[0]) / d, (at[1] - lamp[1]) / d];
+  const point = (z: number, side: number, extra = 0): Point => {
+    const k = (z * size * up) / (lampHeight - z * size * up);
+    const w = side * size * (1 + k);
+    return lens.toScreen([at[0] + away[0] * (d * k + extra) - away[1] * w, at[1] + away[1] * (d * k + extra) + away[0] * w]);
+  };
+  return clockwise([
+    point(0, -0.12, -0.08),
+    point(HIPS, -0.18),
+    point(SHOULDERS, -0.24),
+    point(HEAD, -0.15),
+    point(HEAD, -0.09, 0.14),
+    point(HEAD, 0.09, 0.14),
+    point(HEAD, 0.15),
+    point(SHOULDERS, 0.24),
+    point(HIPS, 0.18),
+    point(0, 0.12, -0.08),
+  ]);
+}
+
+function addPerson(faces: Face[], scene: Scene, walker: Walker, lamp: Point, covered: boolean) {
+  const { lens, night, ground } = scene;
+  const { person, at, up } = walker;
+  const far = distance(at, [lens.x, lens.y]);
+  const shade = covered ? mix([1, 1, 1], mix(DAY_SHADOW, NIGHT_SHADOW, night), 0.85) : ([1, 1, 1] as const);
+  const light = under(mix(lightAt(scene, lens.toScreen(at)), ROOM_LIGHT, night * 0.18), shade);
+  const paint = (colour: Rgb): Rgb => under(mix(ground, mix(colour, NIGHT, night * 0.22), up), light);
+
+  // The camera is above the middle, so what shows of a body is the side that faces the middle.
+  const lean: Point = far > 0.01 ? [(at[0] - lens.x) / far, (at[1] - lens.y) / far] : [0, 1];
+  const side = 0.62 + 0.38 * facing(at, [-lean[0], -lean[1]], lamp);
+  const dim: Rgb = [side, side, lerp(side, 1, 0.25)];
+  const upTo = (from: Point, low: number, to: Point, high: number, thin: number, wide: number): Shape => {
+    const at = ([x, y]: Point, z: number, w: number) => lens.toScreen([x - lean[1] * w, y + lean[0] * w], z * LEAN * person.size * up);
+    return [at(from, low, -thin), at(from, low, thin), at(to, high, wide), at(to, high, -wide)];
+  };
+
+  const step = Math.sin(person.stride) * 0.24 * clamp(person.pace / 0.8);
+  for (const leg of [-1, 1]) {
+    const foot = beside(walker, step * leg, 0.1 * leg);
+    const hip = beside(walker, 0, 0.08 * leg);
+    faces.push({ far: far + 0.004, path: upTo(foot, 0, hip, HIPS + 0.08, 0.075, 0.1), colour: under(paint(person.trousers), dim) });
+  }
+  faces.push({ far: far + 0.003, path: upTo(at, HIPS - 0.08, at, SHOULDERS, 0.17, 0.2), colour: under(paint(person.coat), dim) });
+
+  const flat = (ahead: number, along: number, across: number, z: number, sides: number): Shape =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = (TURN * i) / sides;
+      return lens.toScreen(beside(walker, ahead + Math.cos(angle) * along, Math.sin(angle) * across), z * LEAN * person.size * up);
+    });
+  for (const arm of [-1, 1]) {
+    const hand = beside(walker, -step * arm * 0.8 + 0.04, 0.27 * arm);
+    faces.push({
+      far: far + 0.002,
+      path: upTo(hand, HIPS, beside(walker, 0, 0.24 * arm), SHOULDERS, 0.045, 0.06),
+      colour: under(paint(person.coat), [side * 0.88, side * 0.88, side * 0.92]),
+    });
+  }
+  faces.push({ far: far + 0.001, path: flat(0, 0.15, 0.29, SHOULDERS, 10), colour: paint(person.coat) });
+  faces.push({ far, path: flat(0.03, 0.15, 0.13, HEAD, 10), colour: paint(person.hair) });
+}
+
+let torchlight: HTMLCanvasElement | null = null;
+
+function paintTorches(g: CanvasRenderingContext2D, scene: Scene, people: Walker[]) {
+  const on = smooth((scene.night - 0.35) * 1.6);
+  if (on < 0.02 || !people.length) return;
+  if (!torchlight) {
+    torchlight = document.createElement("canvas");
+    torchlight.width = torchlight.height = 128;
+    const c = torchlight.getContext("2d");
+    if (!c) return;
+    const fill = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fill.addColorStop(0, "rgba(255,206,128,0.75)");
+    fill.addColorStop(0.25, "rgba(255,190,110,0.36)");
+    fill.addColorStop(1, "rgba(255,180,100,0)");
+    c.fillStyle = fill;
+    c.fillRect(0, 0, 128, 128);
+  }
+  g.globalCompositeOperation = "screen";
+  const radius = 1.5 * scene.lens.scale();
+  for (const walker of people) {
+    if (!walker.person.torch) continue;
+    const [x, y] = scene.lens.toScreen(beside(walker, 0.75, 0.1));
+    g.globalAlpha = on * walker.up;
+    g.drawImage(torchlight, x - radius, y - radius, radius * 2, radius * 2);
+  }
+  g.globalAlpha = 1;
 }
 
 /** True when a wall stands between the lamp and the top of a thing. */

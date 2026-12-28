@@ -37,7 +37,7 @@ export default function Home() {
 function Hero() {
   return (
     <section className="hero" data-shot="name">
-      <div className="hero-text">
+      <div className="hero-text" data-quiet>
         <h1>Chenul Thenuwara</h1>
         <p>
           I&rsquo;m a software engineer in Sri Lanka. I work at Anunine Holdings, where I built the system ten companies
@@ -45,8 +45,8 @@ function Hero() {
           2026 with First Class Honours.
         </p>
         <p className="hero-hint">
-          Each letter is something I made. <span className="with-mouse">Your mouse is the lamp.</span>
-          <span className="with-touch">Your finger is the lamp.</span>
+          Each letter is something I made. <span className="with-mouse">Your mouse is the lamp, and people follow it.</span>
+          <span className="with-touch">Your finger is the lamp, and people follow it.</span>
         </p>
       </div>
       <div className="name-frame" data-frame>
@@ -82,7 +82,7 @@ function Showing({ project }: { project: Project }) {
 function WholeName() {
   return (
     <section className="hero evening" data-shot="name" data-evening>
-      <div className="hero-text">
+      <div className="hero-text" data-quiet>
         <h2>That&rsquo;s the whole name.</h2>
         <ul className="index">
           {projects.map(({ slug, name, kind }) => (
