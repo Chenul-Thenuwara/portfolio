@@ -27,3 +27,9 @@ export function luminance(colour: Rgb): number {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/** How easy two colours are to tell apart, from 1 to 21. Text needs 4.5. */
+export function contrast(a: Rgb, b: Rgb): number {
+  const [x, y] = [luminance(a) + 0.05, luminance(b) + 0.05];
+  return Math.max(x / y, y / x);
+}

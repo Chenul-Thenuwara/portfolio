@@ -173,7 +173,7 @@ html[data-bar="light"] .site-header { color: var(--light-ink); }
   transition: opacity 0.25s, transform 0.25s;
 }
 
-.letter-menu[data-inside] svg { opacity: 0.38; }
+.letter-menu[data-inside] svg { opacity: 0.7; }
 .letter-menu a[aria-current] svg { opacity: 1; transform: scale(1.18); }
 .letter-menu a:is(:hover, :focus-visible) svg { opacity: 1; }
 

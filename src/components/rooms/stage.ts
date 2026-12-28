@@ -1,5 +1,5 @@
 import { layoutWord } from "./alphabet";
-import { css, luminance, mix, rgb, type Rgb } from "./colour";
+import { contrast, css, luminance, mix, rgb, under, type Rgb } from "./colour";
 import { Crowd, type Area } from "./crowd";
 import { drawScene, Lens, wallsOf, type Block, type PlacedRoom } from "./engine";
 import { clamp, distance, lerp, roundedBox, smooth, type Point, type Shape } from "./geometry";
@@ -41,6 +41,11 @@ export interface Stage {
 const DAY_GROUND = rgb("#cbd3dc");
 const EVENING_GROUND = rgb("#1d2450");
 const NIGHT_GROUND = rgb("#10142c");
+/** The two text colours, as in globals.css. */
+const DARK_INK = rgb("#1b2233");
+const LIGHT_INK = rgb("#f3f5fc");
+const WHITE = rgb("#ffffff");
+const BLACK = rgb("#000000");
 const REFERENCE_WALL = 2.6;
 /** Text that the people on the ground walk around. */
 const TEXT = "h1, h2, h3, p, ul, dl, table, figcaption";
@@ -150,10 +155,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let pictures: Picture[] = [];
   /** Keeps itself up to date: some controls come and go with what the visitor does. */
   const spots = document.getElementsByClassName("spot") as HTMLCollectionOf<HTMLElement>;
-  /** The text that is on the screen right now. */
-  const texts = new Set<Element>();
+  /** Text and pictures that are on the screen right now. */
+  const seen = new Set<Element>();
   const sight = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) texts[isIntersecting ? "add" : "delete"](target);
+    for (const { target, isIntersecting } of entries) seen[isIntersecting ? "add" : "delete"](target);
   });
 
   const crowd = new Crowd();
@@ -179,6 +184,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let drawn = "";
   let drawnState: RoomState | null = null;
   let bar = "";
+  let barGround = "";
   let frames = 0;
 
   /* Reading the page */
@@ -240,8 +246,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       opens: (slot.dataset.opens as RoomId) ?? null,
     }));
     sight.disconnect();
-    texts.clear();
-    for (const text of all(`main :is(${TEXT})`)) sight.observe(text);
+    seen.clear();
+    for (const element of all(`main :is(${TEXT}, img)`)) sight.observe(element);
 
     area = streets();
     crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()));
@@ -282,7 +288,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     // A person is about this tall from above, so nobody hangs over the edge of the text.
     const pad = Math.max(20, lens.scale() * 0.75);
     const bar = { left: 0, right: width, top: -400, bottom: 62 };
-    const boxes = [...texts].map((text) => text.getBoundingClientRect());
+    const boxes = [...seen].filter((element) => element.tagName !== "IMG").map((text) => text.getBoundingClientRect());
     return [bar, ...boxes].map((box) => {
       const [left, top] = lens.toWorld([box.left - pad, box.top - pad]);
       const [right, bottom] = lens.toWorld([box.right + pad, box.bottom + pad]);
@@ -485,7 +491,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     placeSpots(state);
     reportPlace();
     colourBar(ground, night);
-    if (frames++ % 8 === 0) coverBar(ground, night);
+    if (frames++ % 6 === 0) coverBar(look, ground, night, state);
 
     const cinema = look.up[0] > 0.01 && (night > 0.05 || look.lit > 0) ? Math.round(time * 30) : 0;
     const helpdesk = look.up[2] > 0.01 && state.broken.length > 0 && Math.sin(time * 6) > -0.2;
@@ -679,13 +685,23 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     root.dataset.bar = next;
   }
 
-  /** When text or a picture slides under the bar, the bar gets the colour of the ground. */
-  function coverBar(ground: Rgb, night: number) {
-    const covered = [0.06, 0.2, 0.36, 0.7, 0.82, 0.95].some((x) =>
-      document.elementsFromPoint(width * x, 34).some((element) => element.matches("main :is(p, h1, h2, h3, li, img, th, td, figcaption, a)")),
-    );
-    root.toggleAttribute("data-covered", covered);
-    if (covered) root.style.setProperty("--bar-ground", css(mix(ground, [8, 10, 26], night * 0.45)));
+  /** When text, a picture or a letter slides under the menu, the bar gets the colour of the ground. */
+  function coverBar({ up }: Look, ground: Rgb, night: number, state: RoomState) {
+    const menus = all(".site-header nav").map((menu) => menu.getBoundingClientRect());
+    const covers = (box: Area) =>
+      menus.some((menu) => box.left < menu.right && box.right > menu.left && box.top < menu.bottom && box.bottom > menu.top);
+    const letters = ROOM_IDS.map((id, i) => placed(id, up[i])).filter((room) => room.up > 0.1);
+    const covered =
+      [...seen].some((element) => covers(element.getBoundingClientRect()) && element.checkVisibility({ opacityProperty: true })) ||
+      wallsOf(letters, state).some((wall, i) => covers(boxAround(wall.map((point) => lens.toScreen(point, ROOMS[letters[i].id].wall * letters[i].up)))));
+    const [ink, away] = bar === "dark" ? [DARK_INK, WHITE] : [LIGHT_INK, BLACK];
+    let behind = mix(ground, [8, 10, 26], night * 0.45);
+    const weak = contrast(under(behind, [0.82, 0.84, 0.9]), ink) < 4.5;
+    while (contrast(behind, ink) < 4.7) behind = mix(behind, away, 0.1);
+    root.toggleAttribute("data-covered", covered || weak);
+    if (css(behind) === barGround) return;
+    barGround = css(behind);
+    document.querySelector<HTMLElement>(".site-header")?.style.setProperty("--bar-ground", barGround);
   }
 
   /* Listening */
@@ -756,6 +772,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       delete root.dataset.flying;
     },
   };
+}
+
+function boxAround(shape: Shape): Area {
+  const [xs, ys] = [shape.map(([x]) => x), shape.map(([, y]) => y)];
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
 
 const towards = (a: Point, b: Point, t: number): Point =>
