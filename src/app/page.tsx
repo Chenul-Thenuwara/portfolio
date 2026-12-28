@@ -1,10 +1,13 @@
+import Image from "next/image";
 import Link from "next/link";
+import Journal from "@/components/Journal";
 import BlockWord from "@/components/rooms/BlockWord";
 import RoomSection from "@/components/rooms/RoomSection";
 import Slab from "@/components/rooms/Slab";
 import { courses, degree, jobs, otherProjects, volunteering } from "@/data/life";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types/project";
+import rooms from "./opengraph-image.jpg";
 import portrait from "../../public/images/chenul.webp";
 import foss from "../../public/images/foss-2025.webp";
 
@@ -25,6 +28,7 @@ export default function Home() {
         <Work />
         <Study />
         <Volunteering />
+        <Journal />
       </div>
     </main>
   );
@@ -45,7 +49,11 @@ function Hero() {
           <span className="with-touch">Your finger is the lamp.</span>
         </p>
       </div>
-      <div className="name-frame" data-frame />
+      <div className="name-frame" data-frame>
+        <noscript>
+          <Image className="name-still" src={rooms} alt="The name Chenul built as six rooms, seen from above" />
+        </noscript>
+      </div>
       <nav className="letter-links" aria-label="Projects in the name">
         {projects.map(({ slug, name, letter }) => (
           <a key={slug} href={`#${slug}`} data-spot={`letter-${letter}`} className="spot spot-letter" aria-label={name}>
