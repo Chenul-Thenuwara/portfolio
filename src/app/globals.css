@@ -116,6 +116,27 @@ html:not([data-stage]) :is(.room, .on-ground) { background: var(--ground); }
 html:not([data-stage]) .showing { background: var(--floor); }
 html:not([data-stage]) .evening { background: #1d2450; }
 
+.skip {
+  position: fixed;
+  top: 0.8rem;
+  left: 50%;
+  z-index: 30;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.3rem;
+  background: var(--dark-ink);
+  color: #fff;
+  font-weight: 650;
+  translate: -50% 0;
+}
+
+.skip:not(:focus) { translate: -50% -5rem; }
+
+/* Places a link can jump to. They need no frame of their own. */
+[tabindex="-1"] {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Top bar */
 
 .site-header {
@@ -274,6 +295,14 @@ html[data-bar="light"] .site-header { color: var(--light-ink); }
   visibility: hidden;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+html[data-stage] .spot { visibility: visible; }
+
+/* Its room is not on the screen. The keyboard can still reach it. */
+.spot[data-away] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .spot-letter {

@@ -100,7 +100,12 @@ function Laptops() {
       className="spot"
       data-spot={`laptop-${desk}`}
       aria-label={`Fix the laptop on desk ${desk + 1}`}
-      onClick={() => changeRooms({ broken: broken.filter((other) => other !== desk) })}
+      onClick={({ currentTarget: { nextElementSibling, previousElementSibling } }) => {
+        // This button is about to go, so the keyboard moves on to the next red laptop.
+        const other = [nextElementSibling, previousElementSibling].find((element) => element?.matches("[data-spot^=laptop]"));
+        (other as HTMLElement | undefined)?.focus({ preventScroll: true });
+        changeRooms({ broken: broken.filter((other) => other !== desk) });
+      }}
     />
   ));
 }

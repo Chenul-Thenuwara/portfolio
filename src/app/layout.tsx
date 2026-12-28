@@ -60,6 +60,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <RoomsCanvas />
+        <a className="skip" href="#main">
+          Skip the menu
+        </a>
         <Header />
         {children}
         <Footer />

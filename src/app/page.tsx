@@ -13,7 +13,7 @@ import foss from "../../public/images/foss-2025.webp";
 
 export default function Home() {
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <Hero />
       {projects.map((project) => (
         <div key={project.slug} className="project">

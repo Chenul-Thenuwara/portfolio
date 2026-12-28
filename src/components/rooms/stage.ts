@@ -658,7 +658,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     for (const element of spots) {
       const [kind, id] = (element.dataset.spot ?? "").split("-");
       const found = spotAt(kind, id, state);
-      element.style.visibility = found ? "visible" : "hidden";
+      element.toggleAttribute("data-away", !found);
       if (!found) continue;
       const holder = element.offsetParent?.getBoundingClientRect();
       const x = found.at[0] - (holder?.left ?? 0) - found.w / 2;
@@ -765,6 +765,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (!look || target?.closest(`a, button, img, [data-spot], ${TEXT}`)) return;
     crowd.startle(lens.toWorld([event.clientX, event.clientY]));
   };
+  /** The keyboard also reaches things in rooms further up or down. The page goes to the room first. */
+  const focus = (event: FocusEvent) => {
+    const shot = (event.target as Element).closest("[data-away]")?.closest("[data-shot]");
+    if (shot) requestAnimationFrame(() => shot.scrollIntoView());
+  };
   const lift = () => letGo(1800);
   const leave = () => letGo(400);
   const wake = () => {
@@ -781,6 +786,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   window.addEventListener("touchend", lift, quiet);
   window.addEventListener("click", click);
   window.addEventListener("keydown", wake, quiet);
+  window.addEventListener("focusin", focus);
   root.addEventListener("pointerleave", leave);
   watcher.observe(document.body);
   document.fonts?.ready.then(() => {
@@ -804,6 +810,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       window.removeEventListener("touchend", lift);
       window.removeEventListener("click", click);
       window.removeEventListener("keydown", wake);
+      window.removeEventListener("focusin", focus);
       root.removeEventListener("pointerleave", leave);
       delete root.dataset.stage;
       delete root.dataset.flying;

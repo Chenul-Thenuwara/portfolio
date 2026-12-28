@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <main className="block lost" data-shot="ground">
+    <main id="main" tabIndex={-1} className="block lost" data-shot="ground">
       <BlockWord as="h1">404</BlockWord>
       <p>There is no room here.</p>
       <p>

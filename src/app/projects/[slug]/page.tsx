@@ -42,7 +42,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
   const next = projects[(projects.indexOf(project) + 1) % projects.length];
 
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <RoomSection project={project} as="h1" />
       <article className="on-ground" data-shot="ground" data-room={letter}>
         <div className="project-lead">
