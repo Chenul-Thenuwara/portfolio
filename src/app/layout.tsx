@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   description,
   authors: [{ name: "Chenul Dulmika Thenuwara", url }],
   openGraph: { siteName: "Chenul Thenuwara", type: "website", url, title: "Chenul Thenuwara, software engineer", description },
+  twitter: { card: "summary_large_image" },
   alternates: { canonical: "/" },
 };
 
