@@ -14,6 +14,7 @@
   --ink: var(--dark-ink);
   --edge: clamp(1.25rem, 4vw, 4rem);
   --bar: 4rem;
+  --wide: 84rem;
   --cap: clamp(2.4rem, 5vw, 5.4rem);
 
   color-scheme: light;
@@ -173,8 +174,8 @@ html[data-covered] .site-header::before { opacity: 0.94; }
   pointer-events: auto;
 }
 
-html[data-bar="dark"] .site-header { color: var(--dark-ink); }
-html[data-bar="light"] .site-header { color: var(--light-ink); }
+html[data-bar="dark"] :is(.site-header, .site-footer) { color: var(--dark-ink); }
+html[data-bar="light"] :is(.site-header, .site-footer) { color: var(--light-ink); }
 
 .letter-menu {
   display: flex;
@@ -373,7 +374,7 @@ html[data-stage] .spot { visibility: visible; }
   height: 130svh;
 }
 
-.room[data-short] {
+.room[data-place="next"] {
   height: 100vh;
   height: 100svh;
 }
@@ -390,7 +391,9 @@ html[data-stage] .spot { visibility: visible; }
   padding: calc(var(--bar) + 0.5rem) var(--edge) 2rem;
 }
 
-.room-frame {
+.room-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   align-self: stretch;
 }
 
@@ -416,6 +419,57 @@ html[data-stage] .spot { visibility: visible; }
   margin-top: 0.4rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* The start of a project's own page. When its text is longer than the screen, the room stays next to it. */
+
+.room[data-place="start"] { height: auto; }
+
+.room[data-place="start"] .room-pin {
+  position: relative;
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.room[data-place="start"] .room-side {
+  position: sticky;
+  top: calc(var(--bar) + 0.5rem);
+  align-self: start;
+  height: calc(100vh - var(--bar) - 2.5rem);
+  height: calc(100svh - var(--bar) - 2.5rem);
+  text-align: center;
+}
+
+.room-side .room-answer {
+  min-height: 1.5em;
+  max-width: none;
+}
+
+.project-intro { margin-top: 1.4rem; }
+.project-intro h2 { font-size: clamp(1.5rem, 2.2vw, 2.1rem); }
+.project-intro > p { margin-top: 0.7rem; font-size: 1.2rem; }
+
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.8rem;
+  font-weight: 650;
+}
+
+.project-intro dl {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 1.6rem;
+}
+
+.project-intro dl > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.project-intro dt { opacity: 0.82; }
+.project-intro dd { font-weight: 600; }
 
 .showing {
   position: relative;
@@ -519,7 +573,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 /* The rest of the home page */
 
 .block {
-  max-width: 76rem;
+  max-width: calc(var(--wide) + 2 * var(--edge));
   margin-inline: auto;
   padding: clamp(5rem, 13vh, 9rem) var(--edge) 0;
   scroll-margin-top: -2rem;
@@ -579,13 +633,14 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 .volunteering li b { display: block; }
 
 .site-footer {
-  padding: clamp(6rem, 20vh, 12rem) var(--edge) 3rem;
+  max-width: calc(var(--wide) + 2 * var(--edge));
+  margin-inline: auto;
+  padding: clamp(4rem, 12vh, 8rem) var(--edge) 2.5rem;
 }
 
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.4rem 1.6rem;
 }
 
@@ -610,7 +665,15 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
     padding-bottom: 1.5rem;
   }
 
-  .room-frame { order: -1; }
+  .room-side { order: -1; }
+
+  .room[data-place="start"] .room-pin { align-content: start; gap: 1.6rem; }
+
+  .room[data-place="start"] .room-side {
+    position: static;
+    height: 52vh;
+    height: 52svh;
+  }
 }
 
 /* Narrow screens */
@@ -651,9 +714,9 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 /* Without JavaScript there are no rooms, so their empty space goes too. */
 
 @media (scripting: none) {
-  .room-frame, .room-hint, .room-answer, .hero-hint { display: none; }
-  .room, .room[data-short] { height: auto; }
-  .room-pin { position: static; height: auto; padding-block: 6rem 3rem; }
+  .room-side, .room-hint, .room-answer, .hero-hint { display: none; }
+  .room, .room[data-place] { height: auto; }
+  .room-pin, .room[data-place="start"] .room-pin { position: static; height: auto; min-height: 0; padding-block: 6rem 3rem; }
   .evening { height: auto; }
   .evening .hero { position: static; min-height: 0; padding-block: 5rem; }
 
@@ -671,41 +734,33 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   padding: 0 var(--edge) 6vh;
 }
 
-.project-lead {
-  display: grid;
-  justify-items: center;
+.on-ground > * {
+  max-width: var(--wide);
+  margin-inline: auto;
 }
 
-.project-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 2.5rem clamp(2rem, 7vw, 7rem);
-  max-width: 68rem;
-  margin: 5rem auto 0;
+.on-ground > .slab[data-shape="wide"] {
+  width: min(100%, 86vh * var(--ratio));
+  margin-left: max(0px, (100% - var(--wide)) / 2);
 }
-
-.project-intro h2,
-.story h2 { font-size: clamp(1.7rem, 2.6vw, 2.4rem); }
-
-.project-intro p { margin-top: 1rem; font-size: 1.3rem; }
-.project-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.8rem; font-weight: 650; }
-.project-intro dt { font-size: 1rem; opacity: 0.82; }
-.project-intro dd { font-weight: 600; }
-.project-intro dl > div + div { margin-top: 0.9rem; }
 
 .story {
-  max-width: 76rem;
-  margin: clamp(5rem, 14vh, 9rem) auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 1rem 2.5rem;
+  margin-top: clamp(4.5rem, 13vh, 8rem);
 }
 
-.story-text { max-width: 42rem; }
-.story-text p { margin-top: 1rem; }
+.story h2 { font-size: clamp(1.7rem, 2.6vw, 2.4rem); }
+.story > div:not(.gallery) { max-width: 44rem; }
+.story p + p { margin-top: 1rem; }
 
 .gallery {
   display: flex;
+  grid-column: 1 / -1;
   flex-wrap: wrap;
   gap: 3.2rem 2.8rem;
-  margin-top: 3rem;
+  margin-top: 1.6rem;
 }
 
 .gallery .slab {
@@ -720,14 +775,30 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 }
 
 .credits {
-  max-width: 42rem;
-  margin: clamp(5rem, 14vh, 9rem) auto 0;
+  margin-top: clamp(4.5rem, 13vh, 8rem);
+  padding-right: max(0px, 100% - 44rem);
   font-size: 1rem;
-  opacity: 0.85;
+}
+
+/* An upright first picture stands next to the first part of the text, on the side of its room. */
+@media (min-width: 761px) {
+  .on-ground:has(> .slab[data-shape="tall"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+    max-width: calc(var(--wide) + 2 * var(--edge));
+    margin-inline: auto;
+  }
+
+  .on-ground:has(> .slab[data-shape="tall"]) > * { margin-inline: 0; }
+  .on-ground > .slab[data-shape="tall"] { grid-area: 1 / 2; width: min(20rem, 76vh * var(--ratio)); }
+  .on-ground > .slab[data-shape="tall"] ~ .story:nth-child(n + 3),
+  .on-ground > .slab[data-shape="tall"] ~ .credits { grid-column: 1 / -1; }
+  .on-ground > .slab[data-shape="tall"] + .story { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); align-content: start; margin-top: 0; }
 }
 
 @media (max-width: 760px) {
-  .project-intro { grid-template-columns: minmax(0, 1fr); margin-top: 3rem; }
+  .story { grid-template-columns: minmax(0, 1fr); }
   .gallery { gap: 2.4rem 1.4rem; }
   .gallery .slab[data-shape="wide"] { flex-basis: 100%; }
   .gallery .slab[data-shape="tall"] { flex-basis: calc(50% - 0.7rem); }

@@ -44,50 +44,49 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
 
   return (
     <main id="main" tabIndex={-1}>
-      <RoomSection project={project} as="h1" />
-      <article className="on-ground" data-shot="ground" data-room={letter}>
-        <div className="project-lead">
-          <Slab picture={lead} opens={letter} larger height={34} sizes="(max-width: 760px) 92vw, 1100px" />
-        </div>
-        <div data-text>
-          <div className="project-intro">
-            <div>
-              <h2>{kind}</h2>
-              <p>{summary}</p>
-              {links.length > 0 && (
-                <p className="project-links">
-                  {links.map(({ label, href }) => (
-                    <a key={href} href={href}>
-                      {label}
-                    </a>
-                  ))}
-                </p>
-              )}
-            </div>
-            <dl>
-              {facts.map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
+      <RoomSection project={project} place="start">
+        <div className="project-intro">
+          <h2>{kind}</h2>
+          <p>{summary}</p>
+          {links.length > 0 && (
+            <p className="project-links">
+              {links.map(({ label, href }) => (
+                <a key={href} href={href}>
+                  {label}
+                </a>
               ))}
-            </dl>
-          </div>
-          {story.map(({ title, text, pictures }) => (
-            <section key={title} className="story">
-              <div className="story-text">
-                <h2>{title}</h2>
-                {text.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
+            </p>
+          )}
+          <dl>
+            {facts.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
-              {pictures && <Gallery pictures={pictures} />}
-            </section>
-          ))}
-          {credits && <p className="credits">{credits}</p>}
+            ))}
+          </dl>
         </div>
+      </RoomSection>
+      <article className="on-ground" data-shot="ground" data-room={letter}>
+        <Slab picture={lead} opens={letter} larger height={34} sizes="(max-width: 1470px) 92vw, 1344px" />
+        {story.map(({ title, text, pictures }) => (
+          <section key={title} className="story" data-text>
+            <h2>{title}</h2>
+            <div>
+              {text.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+            {pictures && <Gallery pictures={pictures} />}
+          </section>
+        ))}
+        {credits && (
+          <p className="credits" data-text>
+            {credits}
+          </p>
+        )}
       </article>
-      <RoomSection project={next} quiet>
+      <RoomSection project={next} place="next">
         <p className="room-line">
           <Link href={`/projects/${next.slug}`}>Next: {next.name}</Link>
         </p>

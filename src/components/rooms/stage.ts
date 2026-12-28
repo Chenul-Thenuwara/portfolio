@@ -92,10 +92,13 @@ interface Shot {
   texts: HTMLElement[];
   /** How much of its text shows, from 0 to 1. */
   shown: number;
+  /** When its text goes, as parts of the way to the next shot. */
+  leaving: readonly [start: number, end: number];
+  /** Text next to the room that is longer than the screen. Room and text scroll away together. */
+  long: boolean;
 }
 
-/** When the text of a shot goes, as parts of the way to the next shot. */
-const LEAVING: Record<Kind, readonly [start: number, end: number]> = {
+const LEAVING: Record<Kind, Shot["leaving"]> = {
   name: [0, 0.2],
   room: [0.1, 0.55],
   floor: [-0.15, 0.1],
@@ -247,17 +250,22 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         floor: [top - screen * 0.2, top + box.height - screen * 0.5],
         ground: [first ? -Infinity : top - screen * 0.5, lastOne ? Infinity : top + box.height - screen * 0.45],
       }[kind];
+      const pin = element.querySelector<HTMLElement>("[data-pin]") ?? element;
+      const evening = element.hasAttribute("data-evening");
+      const start = first && kind === "room";
       const shot: Shot = {
         kind,
         room: (element.dataset.room as RoomId) ?? null,
-        evening: element.hasAttribute("data-evening"),
+        evening,
         from: Math.max(from, earliest),
         to: Math.max(to, from, earliest),
         element,
-        pin: element.querySelector<HTMLElement>("[data-pin]") ?? element,
+        pin,
         frame: element.querySelector<HTMLElement>("[data-frame]") ?? element,
         texts: [...element.querySelectorAll<HTMLElement>("[data-text]")],
         shown: 1,
+        leaving: start ? [0.6, 1] : evening ? [0, 0.4] : kind === "room" && width <= 760 ? [0.05, 0.4] : LEAVING[kind],
+        long: start && pin.offsetHeight > screen * 1.05,
       };
       earliest = shot.to + 1;
       return shot;
@@ -444,10 +452,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     shots.forEach((shot, n) => {
       const next = shots[n + 1];
       let shown = n === i ? (t === 1 ? 1 : clamp((t - 0.8) / 0.2)) : 0;
-      if (next && !calm.matches) {
-        const [start, end] = shot.kind === "room" && width <= 760 ? [0.05, 0.4] : shot.evening ? [0, 0.4] : LEAVING[shot.kind];
+      if (shot.long) shown = 1;
+      else if (next && !calm.matches && (n === i || n === i - 1)) {
+        const [start, end] = shot.leaving;
         const gone = (scroll - shot.to) / Math.max(1, next.from - shot.to);
-        if (n === i || n === i - 1) shown = Math.min(n === i ? shown : 1, 1 - clamp((gone - start) / (end - start)));
+        shown = Math.min(n === i ? shown : 1, 1 - clamp((gone - start) / (end - start)));
       }
       if (shown === shot.shown) return;
       shot.shown = shown;
@@ -663,7 +672,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const entrance = shots.find((shot) => shot.kind === "room" && shot.room === room);
     const start = entrance?.to ?? 0;
     const end = Math.max(start + screen * 0.35, rest.y + window.scrollY + Math.min(rest.h / 2, screen * 0.44) - screen / 2);
-    const t = entrance && !calm.matches ? clamp((scroll - start) / (end - start)) : 1;
+    const t = entrance && !entrance.long && !calm.matches ? clamp((scroll - start) / (end - start)) : 1;
     if (t >= 1) {
       if (slot.dataset.open !== "yes") {
         face.style.cssText = "";
