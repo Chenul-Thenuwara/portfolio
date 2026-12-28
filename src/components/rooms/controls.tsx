@@ -4,7 +4,7 @@ import { useEffect, type KeyboardEvent, type PointerEvent } from "react";
 import { clamp, distance } from "./geometry";
 import { BALL, FILMS, HOME_LAMPS, perches, PLOT_WALL, squareMetres, trackAt, type RoomId } from "./letters";
 import { pointIn } from "./stage";
-import { changeRooms, FIRST_YEAR, getRoomState, LAST_YEAR, PLOT_LIMITS, useRoomState, yearAt } from "./state";
+import { changeRooms, FIRST_YEAR, getRoomState, LAST_YEAR, PLOT_LIMITS, usePlace, useRoomState, yearAt } from "./state";
 
 /** The buttons and handles that lie on top of the things in a room. */
 export function RoomControls({ room }: { room: RoomId }) {
@@ -31,7 +31,7 @@ export function RoomAnswer({ room }: { room: RoomId }) {
     case "E":
       return (
         <p className="room-answer" aria-live="polite">
-          {state.broken.length ? `${state.broken.length} to fix` : "All fixed. Give it a minute."}
+          {state.broken.length ? `${state.broken.length} to fix` : "All fixed. That never lasts."}
         </p>
       );
     case "U":
@@ -77,10 +77,13 @@ function HomeLamps() {
 
 const DESK_COUNT = 10;
 
+/** While somebody is in the office, a new laptop breaks every few seconds. */
 function Laptops() {
   const { broken } = useRoomState();
+  const here = usePlace() === "E";
 
   useEffect(() => {
+    if (!here) return;
     const timer = window.setInterval(() => {
       const now = getRoomState().broken;
       if (now.length >= 3) return;
@@ -88,7 +91,7 @@ function Laptops() {
       changeRooms({ broken: [...now, fine[Math.floor(Math.random() * fine.length)]] });
     }, 9000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [here]);
 
   return broken.map((desk) => (
     <button

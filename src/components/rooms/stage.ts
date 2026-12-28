@@ -147,7 +147,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let shots: Shot[] = [];
   let words: { element: HTMLElement; pieces: Shape[]; caption: Element | null }[] = [];
   let pictures: Picture[] = [];
-  let spots: HTMLElement[] = [];
+  /** Keeps itself up to date: some controls come and go with what the visitor does. */
+  const spots = document.getElementsByClassName("spot") as HTMLCollectionOf<HTMLElement>;
   let texts: HTMLElement[] = [];
 
   const crowd = new Crowd();
@@ -233,7 +234,6 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       radius: Number(slot.dataset.radius) || 0,
       opens: (slot.dataset.opens as RoomId) ?? null,
     }));
-    spots = all("[data-spot]");
     texts = all("[data-quiet], [data-caption]");
 
     area = streets();
@@ -465,8 +465,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     lens = new Lens(look.x, look.y, look.cx, look.cy, focal, focal / look.scale + REFERENCE_WALL);
 
     ROOM_IDS.forEach((id, i) => {
-      const link = spots.find((element) => element.dataset.spot === `letter-${id}`);
-      const over = link && (link.matches(":hover") || link === document.activeElement) ? 1 : 0;
+      const over = document.querySelector(`[data-spot="letter-${id}"]:is(:hover, :focus)`) ? 1 : 0;
       lifts[i] = Math.abs(over - lifts[i]) < 0.01 ? over : lerp(lifts[i], over, 1 - Math.exp(-dt * 9));
     });
 
