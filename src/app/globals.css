@@ -680,7 +680,9 @@ html[data-stage] .block-word { color: transparent; }
   border-radius: inherit;
 }
 
-.slab img { object-fit: cover; }
+/* The colour is for the words that stand in for a picture while it can't be loaded. */
+.slab img { object-fit: cover; color: var(--dark-ink); font-size: 1rem; }
+.slab-slot > a { text-decoration: none; }
 .slab [data-larger] { cursor: zoom-in; }
 
 html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0.35); }

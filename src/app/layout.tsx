@@ -3,6 +3,7 @@ import { Archivo } from "next/font/google";
 import RoomsCanvas from "@/components/rooms/RoomsCanvas";
 import Footer from "@/components/ui/Footer";
 import Header from "@/components/ui/Header";
+import PictureCare from "@/components/ui/PictureCare";
 import "./globals.css";
 
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <RoomsCanvas />
+        <PictureCare />
         <a className="skip" href="#main">
           Skip the menu
         </a>
