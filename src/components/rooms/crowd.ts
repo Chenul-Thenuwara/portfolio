@@ -78,7 +78,7 @@ function newPerson(at: Point): Person {
     speed: between(0.75, 1.35),
     rest: between(0, 2),
     place: [Math.cos(ring) * far, Math.sin(ring) * far],
-    curious: between(2.5, 6.5),
+    curious: between(4, 9),
     patience: between(5, 14),
     bored: 0,
     scared: 0,

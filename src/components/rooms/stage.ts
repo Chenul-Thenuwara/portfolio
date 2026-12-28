@@ -205,7 +205,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         name: [first ? -Infinity : top - 4, top + slack + (first ? screen * 0.03 : 0)],
         room: [first ? -Infinity : top - 4, lastOne ? Infinity : top + slack * 0.62],
         floor: [top - screen * 0.2, top + box.height - screen * 0.5],
-        ground: [first ? -Infinity : top - screen * 0.3, lastOne ? Infinity : top + box.height - screen * 0.7],
+        ground: [first ? -Infinity : top - screen * 0.3, lastOne ? Infinity : top + box.height - screen * 0.45],
       }[kind];
       const shot: Shot = {
         kind,

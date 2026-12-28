@@ -696,7 +696,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 }
 
 .gallery .slab {
-  flex: var(--ratio) 1 calc(var(--ratio) * 17rem);
+  flex: var(--ratio) 1 min(var(--ratio) * 17rem, 30rem);
   width: auto;
   max-width: calc(var(--ratio) * 40rem);
 }
@@ -705,6 +705,9 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   flex: 0 1 15rem;
   max-width: none;
 }
+
+/* The last text is gone before the letters of the next room come up. */
+article.on-ground::after { content: ""; display: block; height: 26vh; }
 
 .credits {
   max-width: 42rem;
