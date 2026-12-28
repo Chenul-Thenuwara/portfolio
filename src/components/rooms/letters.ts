@@ -473,18 +473,9 @@ export const ROOMS: Record<RoomId, Room> = {
   },
 };
 
-/** Where each letter stands: two rows of three, or three rows of two on narrow screens. */
-export const LAYOUTS = {
-  wide: {
-    width: 26.6,
-    height: 22.4,
-    at: { C: [-7.95, -5.9], H: [1.05, -5.9], E: [9.65, -5.9], N: [-9.25, 5.9], U: [0.6, 5.9], L: [9.75, 5.9] },
-  },
-  tall: {
-    width: 17.8,
-    height: 34.2,
-    at: { C: [-3.65, -11.8], H: [4.9, -11.8], E: [-5.05, 0], N: [4.8, 0], U: [-4.75, 11.8], L: [4.45, 11.8] },
-  },
-} satisfies Record<string, { width: number; height: number; at: Record<RoomId, Point> }>;
-
-export type Layout = (typeof LAYOUTS)[keyof typeof LAYOUTS];
+/** The whole name: where each letter stands, in two rows of three. */
+export const NAME: { width: number; height: number; at: Record<RoomId, Point> } = {
+  width: 26.6,
+  height: 22.4,
+  at: { C: [-7.95, -5.9], H: [1.05, -5.9], E: [9.65, -5.9], N: [-9.25, 5.9], U: [0.6, 5.9], L: [9.75, 5.9] },
+};

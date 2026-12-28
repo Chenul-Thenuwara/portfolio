@@ -9,7 +9,7 @@ import {
   HOME_LAMPS,
   LAPTOP_HEIGHT,
   laptopAt,
-  LAYOUTS,
+  NAME,
   NIGHT_LAMP,
   PLOT_WALL,
   plotHandles,
@@ -17,7 +17,6 @@ import {
   ROOMS,
   SCREEN,
   trackAt,
-  type Layout,
   type RoomId,
 } from "./letters";
 import { getRoomState, setPlace, type RoomState } from "./state";
@@ -100,12 +99,11 @@ interface Picture {
 }
 
 let lens = new Lens(0, 0, 0, 0, 1000, 20);
-let layout: Layout = LAYOUTS.wide;
 let turn = 0;
 
 /** From a room's floor plan to the plan with all six letters. */
 function onPlan(room: RoomId, [x, y]: Point): Point {
-  const [ox, oy] = layout.at[room];
+  const [ox, oy] = NAME.at[room];
   const angle = room === "N" ? turn : 0;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [ox + x * c - y * s, oy + x * s + y * c];
@@ -114,7 +112,7 @@ function onPlan(room: RoomId, [x, y]: Point): Point {
 /** Turns a pointer position into a place on a room's floor plan. */
 export function pointIn(room: RoomId, clientX: number, clientY: number, z: number): Point {
   const [x, y] = lens.toWorld([clientX, clientY], z);
-  const [ox, oy] = layout.at[room];
+  const [ox, oy] = NAME.at[room];
   const angle = room === "N" ? -turn : 0;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [(x - ox) * c - (y - oy) * s, (x - ox) * s + (y - oy) * c];
@@ -217,7 +215,6 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }
     sheets!.still = "";
     unit = Math.min(width / 9, height / 11);
-    layout = width / height < 0.72 ? LAYOUTS.tall : LAYOUTS.wide;
     drawn = "";
 
     let earliest = -Infinity;
@@ -272,7 +269,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   const placed = (id: RoomId, up: number): PlacedRoom => ({
     id,
-    at: layout.at[id],
+    at: NAME.at[id],
     turn: id === "N" ? turn : 0,
     up,
     lift: 0,
@@ -282,13 +279,13 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   /** All the ground that shows around the name, and a little more. */
   function streets(): Area {
     const shot = shots.find(({ kind }) => kind === "name");
-    let look = { cx: width / 2, cy: screen / 2, scale: Math.min(width / layout.width, screen / layout.height) * 0.8 };
+    let look = { cx: width / 2, cy: screen / 2, scale: Math.min(width / NAME.width, screen / NAME.height) * 0.8 };
     if (shot) {
       const [box, pin] = [shot.frame.getBoundingClientRect(), shot.pin.getBoundingClientRect()];
       look = {
         cx: box.left + box.width / 2,
         cy: box.top - pin.top + box.height / 2,
-        scale: Math.max(1, Math.min(box.width / layout.width, box.height / layout.height)),
+        scale: Math.max(1, Math.min(box.width / NAME.width, box.height / NAME.height)),
       };
     }
     const more = 4;
@@ -358,7 +355,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (shot.kind === "name") {
       return {
         ...empty,
-        ...fit(shot, layout.width, layout.height),
+        ...fit(shot, NAME.width, NAME.height),
         up: ROOM_IDS.map(() => 1),
         lit: shot.evening ? 1 : 0,
         ground: shot.evening ? EVENING_GROUND : DAY_GROUND,
@@ -376,7 +373,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }
 
     if (!room) return empty;
-    const [ox, oy] = layout.at[room.id];
+    const [ox, oy] = NAME.at[room.id];
     const { middle, turn, width: w, height: h } = room.view;
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const at = ([x, y]: Point) => ({ x: ox + x * c - y * s, y: oy + x * s + y * c });
@@ -551,7 +548,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       lampHeight: look.lampHeight,
       rooms: ROOM_IDS.map((id, i) => ({
         id,
-        at: layout.at[id],
+        at: NAME.at[id],
         turn: id === "N" ? turn : 0,
         up: up[i],
         lift: lifts[i],
