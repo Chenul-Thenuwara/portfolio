@@ -12,6 +12,7 @@ import cineoraPhonePhotos from "../../public/images/projects/cineora/phone-photo
 import cineoraPhotos from "../../public/images/projects/cineora/photos.webp";
 import cineoraPlayer from "../../public/images/projects/cineora/player.webp";
 import cineoraChat from "../../public/images/projects/cineora/ai-chat.webp";
+import cineoraCard from "../../public/images/projects/cineora/card.jpg";
 import cineoraMovies from "../../public/images/projects/cineora/movies.webp";
 import cineoraNew from "../../public/images/projects/cineora/whats-new.webp";
 import cineoraProfiles from "../../public/images/projects/cineora/profiles.webp";
@@ -37,6 +38,7 @@ import prismCabin from "../../public/images/projects/prism/cabin.webp";
 import prismCost from "../../public/images/projects/prism/estimate.webp";
 import prismCottage from "../../public/images/projects/prism/cottage.webp";
 import prismFlat from "../../public/images/projects/prism/apartment-flat.webp";
+import prismCard from "../../public/images/projects/prism/card.jpg";
 import prismPrint from "../../public/images/projects/prism/print-plan.webp";
 import prismRestaurant from "../../public/images/projects/prism/room-restaurant.webp";
 import prismRoomKitchen from "../../public/images/projects/prism/room-kitchen.webp";
@@ -52,6 +54,7 @@ import portalSignIn from "../../public/images/projects/it-portal/sign-in.webp";
 import portalTickets from "../../public/images/projects/it-portal/my-tickets.webp";
 import portalWaiting from "../../public/images/projects/it-portal/equipment-requests.webp";
 import portalAnswers from "../../public/images/projects/it-portal/answer-times.webp";
+import portalCard from "../../public/images/projects/it-portal/card.jpg";
 import portalBoard from "../../public/images/projects/it-portal/tickets-board.webp";
 import portalDark from "../../public/images/projects/it-portal/dark.webp";
 import portalEquipment from "../../public/images/projects/it-portal/equipment.webp";
@@ -60,6 +63,7 @@ import portalInvoices from "../../public/images/projects/it-portal/invoices.webp
 import portalOverview from "../../public/images/projects/it-portal/overview.webp";
 
 import standAnalog from "../../public/images/projects/nightstand/analog.webp";
+import standCard from "../../public/images/projects/nightstand/card.jpg";
 import standFonts from "../../public/images/projects/nightstand/font-picker.webp";
 import standNight from "../../public/images/projects/nightstand/night-mode.webp";
 import standPlaying from "../../public/images/projects/nightstand/now-playing.webp";
@@ -73,6 +77,7 @@ import standSettings from "../../public/images/projects/nightstand/settings.webp
 import standSettingsMore from "../../public/images/projects/nightstand/settings-widgets.webp";
 import standStars from "../../public/images/projects/nightstand/solar-night.webp";
 
+import loreCard from "../../public/images/projects/capelore/card.jpg";
 import loreChallenge from "../../public/images/projects/capelore/challenge-phone.webp";
 import loreFollow from "../../public/images/projects/capelore/follow-phone.webp";
 import loreMap from "../../public/images/projects/capelore/map-desktop.webp";
@@ -95,6 +100,7 @@ import idamaListing from "../../public/images/projects/easy-idama/listing.webp";
 import idamaMap from "../../public/images/projects/easy-idama/map.webp";
 import idamaPlots from "../../public/images/projects/easy-idama/plots.webp";
 import idamaTools from "../../public/images/projects/easy-idama/buyer-tools.webp";
+import idamaCard from "../../public/images/projects/easy-idama/card.jpg";
 import idamaTrends from "../../public/images/projects/easy-idama/market-trends.webp";
 import idamaChats from "../../public/images/projects/easy-idama/chats.webp";
 import idamaDark from "../../public/images/projects/easy-idama/dark.webp";
@@ -118,13 +124,14 @@ export const projects: Project[] = [
     hint: "Click the screen to change the film.",
     summary:
       "Cineora turns the films, music and photos on a Windows PC into something like your own streaming service. It was my final-year project and got 79.6%.",
+    card: cineoraCard,
     lead: { src: cineoraHome, alt: "Cineora home page with a large featured film and rows of films below it" },
     story: [
       {
         title: "What it does",
         text: [
           "You point Cineora at your folders. It works out which film or episode each file is from the file name, then adds the poster, the cast and the episode list. After that, every phone, tablet and laptop at home can open it in a browser.",
-          "The player remembers where you stopped and starts the next episode. Many browsers can't play formats like HEVC or DTS, so Cineora converts those files while you watch.",
+          "The player remembers where you stopped and starts the next episode. Many browsers can’t play formats like HEVC or DTS, so Cineora converts those files while you watch.",
         ],
         pictures: [
           { src: cineoraMovie, alt: "Film page with the poster, description, cast and video quality", caption: "It reads 4K, HDR and surround sound from the file." },
@@ -136,10 +143,10 @@ export const projects: Project[] = [
       {
         title: "Finding something to watch",
         text: [
-          "One page shows what's popular right now. The search looks through your own library and through every other film at the same time. If you add your own Gemini key, you can also just say what you're in the mood for.",
+          "One page shows what’s popular right now. The search looks through your own library and through every other film at the same time. If you add your own Gemini key, you can also just say what you’re in the mood for.",
         ],
         pictures: [
-          { src: cineoraNew, alt: "What's New page with popular films and series" },
+          { src: cineoraNew, alt: "What’s New page with popular films and series" },
           { src: cineoraChat, alt: "Chat that suggests three films after someone says they loved Interstellar and Arrival", caption: "The chat is optional and needs your own key." },
         ],
       },
@@ -157,7 +164,7 @@ export const projects: Project[] = [
       },
       {
         title: "On a phone",
-        text: ["The phone layout isn't a smaller copy of the desktop. The menu moves to the bottom and the players fill the screen."],
+        text: ["The phone layout isn’t a smaller copy of the desktop. The menu moves to the bottom and the players fill the screen."],
         pictures: [
           { src: cineoraPhoneHome, alt: "Cineora home page on a phone" },
           { src: cineoraPhoneMovie, alt: "Film page on a phone" },
@@ -183,18 +190,19 @@ export const projects: Project[] = [
     line: "H is for home. Draw one, furnish it, then walk through it.",
     hint: "Click a lamp to switch it on or off.",
     summary:
-      "In our survey, more than half of 76 people couldn't picture furniture in their own rooms. Prism lets them draw the room, fill it and walk through it before they buy anything.",
+      "In our survey, more than half of 76 people couldn’t picture furniture in their own rooms. Prism lets them draw the room, fill it and walk through it before they buy anything.",
+    card: prismCard,
     lead: { src: prismHouse, alt: "A white two-storey house with a garden and a blue car, designed in Prism, at midday" },
     story: [
       {
         title: "From a plan to a house",
         text: [
           "You start with an empty plan, an example home, or a plan you already have as a DXF, a PDF or a photo. Rooms can have up to 24 corners and a building up to 40 floors.",
-          "There are 3,473 pieces to choose from, inside and outside. Prism can arrange a room for you, and it warns you when a door is blocked or a wardrobe can't open.",
+          "There are 3,473 pieces to choose from, inside and outside. Prism can arrange a room for you, and it warns you when a door is blocked or a wardrobe can’t open.",
         ],
         pictures: [
           { src: prismEditor, alt: "Floor plan editor with furniture on the left and room settings on the right" },
-          { src: prismCheck, alt: "Bedroom plan with a warning that the door can't open fully", caption: "The wardrobe is in the way of the door, and Prism says so." },
+          { src: prismCheck, alt: "Bedroom plan with a warning that the door can’t open fully", caption: "The wardrobe is in the way of the door, and Prism says so." },
           { src: prismShape, alt: "Villa plan with a round handle on every corner of the hall", caption: "Drag a corner, or push a whole wall." },
           { src: prismImport, alt: "Screen for importing a floor plan from a file" },
           { src: prismInside, alt: "The ground floor of a house from above, with the roof taken off" },
@@ -228,7 +236,7 @@ export const projects: Project[] = [
       {
         title: "Rooms that are ready",
         text: [
-          "If you don't want to begin with an empty room, you can put in a furnished one and swap what you don't like.",
+          "If you don’t want to begin with an empty room, you can put in a furnished one and swap what you don’t like.",
         ],
         pictures: [
           { src: prismBedroom, alt: "Bedroom with a large bed and an open wardrobe" },
@@ -266,7 +274,7 @@ export const projects: Project[] = [
       },
     ],
     facts: [
-      { label: "My part", value: "Sign-in and roles in a group of six, then most of today's app on my own" },
+      { label: "My part", value: "Sign-in and roles in a group of six, then most of today’s app on my own" },
       { label: "When", value: "February to March 2026, and December 2026" },
       { label: "Built with", value: "Next.js, React, TypeScript, Three.js, Firebase" },
       { label: "Tests", value: "333" },
@@ -283,7 +291,8 @@ export const projects: Project[] = [
     line: "E is for everything that breaks in ten companies.",
     hint: "Click a red laptop to fix it.",
     summary:
-      "The system people at Anunine Holdings use when something breaks or they need new equipment. I'm its only developer, from the first list of requirements to the rollout.",
+      "The system people at Anunine Holdings use when something breaks or they need new equipment. I’m its only developer, from the first list of requirements to the rollout.",
+    card: portalCard,
     lead: {
       src: portalBoard,
       alt: "Board of the IT portal with new, running and paused tickets",
@@ -291,10 +300,10 @@ export const projects: Project[] = [
     },
     story: [
       {
-        title: "What it's for",
+        title: "What it’s for",
         text: [
-          "Anunine Holdings is a group of ten companies with one IT team. Someone whose laptop won't start opens a ticket here, sees when it should be fixed, and can rate the help afterwards. Someone who needs a new laptop asks for it in the same place.",
-          "The clock on every ticket only runs during working hours, so a problem reported on Friday evening isn't late by Saturday morning.",
+          "Anunine Holdings is a group of ten companies with one IT team. Someone whose laptop won’t start opens a ticket here, sees when it should be fixed, and can rate the help afterwards. Someone who needs a new laptop asks for it in the same place.",
+          "The clock on every ticket only runs during working hours, so a problem reported on Friday evening isn’t late by Saturday morning.",
         ],
         pictures: [
           { src: portalTickets, alt: "Page with a form for a new support ticket and a list of earlier ones" },
@@ -353,6 +362,7 @@ export const projects: Project[] = [
     hint: "The time on the floor is your real time. The lamp works too.",
     summary:
       "Put an Android phone on charge on its side and Nightstand turns it into a bedside clock. It has five faces, a globe with real day and night, and a dim red mode for dark rooms.",
+    card: standCard,
     lead: { src: standWorld, alt: "World clock with a globe showing day and night, and the time in four cities" },
     story: [
       {
@@ -374,7 +384,7 @@ export const projects: Project[] = [
       {
         title: "More than the time",
         text: [
-          "It shows what's playing, with lyrics that follow the song, and has widgets for weather, calendar and more. In the last ten minutes before your alarm, a warm light rises from the bottom of the screen like the sun. The picture moves a little now and then, so the screen doesn't burn in.",
+          "It shows what’s playing, with lyrics that follow the song, and has widgets for weather, calendar and more. In the last ten minutes before your alarm, a warm light rises from the bottom of the screen like the sun. The picture moves a little now and then, so the screen doesn’t burn in.",
           "There are no ads, no tracking and no account.",
         ],
         pictures: [
@@ -413,7 +423,8 @@ export const projects: Project[] = [
     line: "U is for unofficial: a guide to every Marvel story in order, since 1939.",
     hint: "Drag the ball through the years.",
     summary:
-      "Where do you start with Marvel, and what comes next? Capelore puts the films, series, cartoons and comics in order and remembers where you are. I'm still working on it, so it isn't out yet.",
+      "Where do you start with Marvel, and what comes next? Capelore puts the films, series, cartoons and comics in order and remembers where you are. I’m still working on it, so it isn’t out yet.",
+    card: loreCard,
     lead: { src: loreProgress, alt: "Progress page in Capelore: 21 of 81 stories done, with milestones" },
     story: [
       {
@@ -426,7 +437,7 @@ export const projects: Project[] = [
           { src: loreFollow, alt: "Choosing what to follow in Capelore on a phone" },
           { src: loreOrder, alt: "Choosing between release order, story order and only the essentials" },
           { src: loreDecade, alt: "All 43 titles of the 2000s ticked off at once", caption: "You can tick off a whole decade at once." },
-          { src: lorePlanner, alt: "Planner that shows the date you'll be caught up", caption: "Three a week, and you know the day you're done." },
+          { src: lorePlanner, alt: "Planner that shows the date you’ll be caught up", caption: "Three a week, and you know the day you’re done." },
           { src: loreOwnOrder, alt: "An own order with three films in it" },
           { src: loreMilestones, alt: "List of milestones, from the first title to a week in a row" },
           { src: loreDiscover, alt: "Page with the connections map, the release calendar and a button that picks a title" },
@@ -445,7 +456,7 @@ export const projects: Project[] = [
       {
         title: "With friends",
         text: [
-          "You can see how far your friends are and race them to the end of a path. There are watch parties too, and discussions that stay hidden until you've seen the title.",
+          "You can see how far your friends are and race them to the end of a path. There are watch parties too, and discussions that stay hidden until you’ve seen the title.",
         ],
         pictures: [
           { src: loreFriends, alt: "Friends page with their progress, watch parties and a challenge" },
@@ -480,6 +491,7 @@ export const projects: Project[] = [
     hint: "Drag a yellow dot.",
     summary:
       "An app for buying and selling land in Sri Lanka, in English, Sinhala and Tamil. We made the first version as a group of six at university, and I rebuilt it in December 2026.",
+    card: idamaCard,
     lead: { src: idamaHome, alt: "Easy Idama home screen with featured land and houses" },
     story: [
       {
@@ -511,7 +523,7 @@ export const projects: Project[] = [
       {
         title: "Selling land",
         text: [
-          "A listing takes up to ten photos, and a large block can be sold plot by plot. Buyers can also post what they're looking for, and sellers who have a match hear about it.",
+          "A listing takes up to ten photos, and a large block can be sold plot by plot. Buyers can also post what they’re looking for, and sellers who have a match hear about it.",
         ],
         pictures: [
           { src: idamaSell, alt: "Form for listing a property" },

@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
   const { slug } = await params;
   const project = findProject(slug);
   if (!project) return {};
-  const { name, kind, summary, lead } = project;
+  const { name, letter, kind, summary, card } = project;
   const url = `/projects/${slug}`;
   const title = `${name}: ${kind}`;
   return {
@@ -30,7 +30,9 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
       url,
       title,
       description: summary,
-      images: [{ url: lead.src.src, width: lead.src.width, height: lead.src.height, alt: lead.alt }],
+      images: [
+        { url: card.src, width: card.width, height: card.height, alt: `${name}, and the letter ${letter} built as a room` },
+      ],
     },
   };
 }
@@ -75,7 +77,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
           opens={letter}
           larger
           height={34}
-          sizes={upright ? "(max-width: 440px) 72vw, 320px" : "(max-width: 1470px) 92vw, 1344px"}
+          sizes={upright ? "(max-width: 440px) 72vw, 320px" : "(max-width: 1470px) 92vw, (max-width: 2000px) 1344px, 1880px"}
         />
         {story.map(({ title, text, pictures }, i) => (
           <section key={title} className="story" data-text>

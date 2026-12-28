@@ -21,6 +21,8 @@ export interface Project {
   summary: string;
   /** The picture that opens out of the room. */
   lead: Picture;
+  /** Shows when someone shares the link. */
+  card: StaticImageData;
   /** Longer text for the project's own page. */
   story: { title: string; text: string[]; pictures?: Picture[] }[];
   facts: { label: string; value: string }[];
