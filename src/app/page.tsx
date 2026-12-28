@@ -1,120 +1,217 @@
-import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
-import Navbar from "@/components/ui/Navbar";
-import Hero from "@/components/hero/Hero";
-import ExperienceTimeline from "@/components/timeline/ExperienceTimeline";
-import ProjectCarousel from "@/components/projects/ProjectCarousel";
-import TechMarquee from "@/components/marquee/TechMarquee";
-import Certificates from "@/components/certificates/Certificates";
-import VisualJournal from "@/components/journal/VisualJournal";
+import Link from "next/link";
+import BlockWord from "@/components/rooms/BlockWord";
+import RoomSection from "@/components/rooms/RoomSection";
+import Slab from "@/components/rooms/Slab";
+import { courses, degree, jobs, otherProjects, volunteering } from "@/data/life";
+import { projects } from "@/data/projects";
+import type { Project } from "@/types/project";
+import portrait from "../../public/images/chenul.webp";
+import foss from "../../public/images/foss-2025.webp";
 
 export default function Home() {
   return (
-    <main className="flex flex-col w-full min-h-screen bg-[var(--background)] selection:bg-walnut selection:text-foreground">
-      <Navbar />
+    <main>
       <Hero />
-      <ProjectCarousel />
-      <TechMarquee />
-      <ExperienceTimeline />
-      <Certificates />
-      <VisualJournal />
-
-      {/* Architectural Editorial Footer */}
-      <footer className="w-full py-12 sm:py-16 px-4 sm:px-6 md:px-12 border-t border-[var(--card-border)] bg-[var(--deep-dark)]">
-        <div className="max-w-7xl mx-auto w-full flex flex-col gap-10 sm:gap-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-8 items-start">
-            {/* Brand & Identity */}
-            <div className="sm:col-span-2 md:col-span-6 flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 flex-shrink-0">
-                  <Image
-                    src="/images/logo-v2.png"
-                    alt="Chenul Dulmika Thenuwara"
-                    width={40}
-                    height={40}
-                    unoptimized
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-foreground tracking-tight">
-                    Chenul Dulmika Thenuwara
-                  </h3>
-                  <p className="text-xs font-mono text-foreground/55">
-                    Associate Software Engineer · Anunine Holdings
-                  </p>
-                </div>
-              </div>
-              <p className="text-xs sm:text-sm text-foreground/60 max-w-md mt-1 leading-relaxed">
-                BSc (Hons) Software Engineering Graduate (First Class Honours) — University of Plymouth (UK) &amp; NSBM Green University.
-              </p>
-            </div>
-
-            {/* Section Index */}
-            <div className="md:col-span-3 flex flex-col gap-2 text-xs font-mono">
-              <span className="text-foreground/40 uppercase tracking-wider mb-1">
-                Navigation
-              </span>
-              <a
-                href="#projects"
-                className="text-foreground/70 hover:text-foreground transition-colors"
-              >
-                01 / Selected Works
-              </a>
-              <a
-                href="#experience"
-                className="text-foreground/70 hover:text-foreground transition-colors"
-              >
-                02 / Experience &amp; Education
-              </a>
-              <a
-                href="#certificates"
-                className="text-foreground/70 hover:text-foreground transition-colors"
-              >
-                03 / Verified Credentials
-              </a>
-              <a
-                href="#journal"
-                className="text-foreground/70 hover:text-foreground transition-colors"
-              >
-                04 / Beyond Code &amp; Travels
-              </a>
-            </div>
-
-            {/* External Profiles */}
-            <div className="md:col-span-3 flex flex-col gap-2 text-xs font-mono">
-              <span className="text-foreground/40 uppercase tracking-wider mb-1">
-                Profiles
-              </span>
-              <a
-                href="https://github.com/Chenul-Thenuwara"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-foreground/70 hover:text-foreground transition-colors"
-              >
-                <span>GitHub</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
-              <a
-                href="https://www.linkedin.com/in/chenul-thenuwara"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-foreground/70 hover:text-foreground transition-colors"
-              >
-                <span>LinkedIn</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
-            </div>
-          </div>
-
-          <div className="pt-8 border-t border-[var(--card-border)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-foreground/40">
-            <p>
-              &copy; {new Date().getFullYear()} Chenul Dulmika Thenuwara. All rights reserved.
-            </p>
-            <p>Colombo, Sri Lanka · Next.js 16 &amp; React 19</p>
-          </div>
+      {projects.map((project) => (
+        <div key={project.slug} className="project">
+          <RoomSection project={project} id={project.slug} />
+          <Showing project={project} />
         </div>
-      </footer>
+      ))}
+      <WholeName />
+      <div className="plain" data-shot="ground">
+        <Others />
+        <About />
+        <Work />
+        <Study />
+        <Volunteering />
+      </div>
     </main>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="hero" data-shot="name">
+      <div className="hero-text">
+        <h1>Chenul Thenuwara</h1>
+        <p>
+          I&rsquo;m a software engineer in Sri Lanka. I work at Anunine Holdings, where I built the system ten companies
+          use to ask for IT help and keep track of their equipment. I finished my software engineering degree in December
+          2026 with First Class Honours.
+        </p>
+        <p className="hero-hint">
+          Each letter is something I made. <span className="with-mouse">Your mouse is the lamp.</span>
+          <span className="with-touch">Your finger is the lamp.</span>
+        </p>
+      </div>
+      <div className="name-frame" data-frame />
+      <nav className="letter-links" aria-label="Projects in the name">
+        {projects.map(({ slug, name, letter }) => (
+          <a key={slug} href={`#${slug}`} data-spot={`letter-${letter}`} className="spot spot-letter" aria-label={name}>
+            <span>{name}</span>
+          </a>
+        ))}
+      </nav>
+    </section>
+  );
+}
+
+function Showing({ project }: { project: Project }) {
+  const { slug, name, kind, letter, lead, summary } = project;
+  return (
+    <section className="showing" data-shot="floor" data-room={letter} aria-label={`${name}, pictures and text`}>
+      <Slab picture={lead} opens={letter} height={34} sizes="(max-width: 760px) 92vw, 1100px" />
+      <div className="showing-text">
+        <h3>{kind}</h3>
+        <p>{summary}</p>
+        <Link href={`/projects/${slug}`}>More about {name}</Link>
+      </div>
+    </section>
+  );
+}
+
+function WholeName() {
+  return (
+    <section className="hero evening" data-shot="name" data-evening>
+      <div className="hero-text">
+        <h2>That&rsquo;s the whole name.</h2>
+        <ul className="index">
+          {projects.map(({ slug, name, kind }) => (
+            <li key={slug}>
+              <Link href={`/projects/${slug}`}>
+                <b>{name}</b> {kind}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="name-frame" data-frame />
+    </section>
+  );
+}
+
+function Others() {
+  return (
+    <section className="block two-up" aria-label="Two more projects">
+      {otherProjects.map(({ name, text, built }) => (
+        <article key={name}>
+          <h2>{name}</h2>
+          <p>{text}</p>
+          <p className="small">{built}</p>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function About() {
+  return (
+    <section className="block about" id="about">
+      <Slab
+        picture={{ src: portrait, alt: "Chenul in a black suit and sunglasses on a balcony at university" }}
+        height={40}
+        sizes="(max-width: 760px) 80vw, 420px"
+      />
+      <div>
+        <BlockWord>Hello</BlockWord>
+        <p>
+          I studied networks before software: a diploma in network engineering, then the Cisco courses, then the
+          degree.
+        </p>
+        <p>
+          I built four of the six projects above on my own: Cineora, the IT portal, Nightstand and Capelore. Prism and
+          Easy Idama began in groups of six, and I went back to both of them in December 2026.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Work() {
+  return (
+    <section className="block" id="work">
+      <BlockWord>Work</BlockWord>
+      <ol className="entries">
+        {jobs.map(({ role, place, when, text }) => (
+          <li key={role}>
+            <p className="when">{when}</p>
+            <div>
+              <h3>{role}</h3>
+              <p className="place">{place}</p>
+              <p>{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Study() {
+  return (
+    <section className="block" id="study">
+      <BlockWord>Study</BlockWord>
+      <ol className="entries">
+        <li>
+          <p className="when">{degree.when}</p>
+          <div>
+            <h3>{degree.title}</h3>
+            <p className="place">{degree.place}</p>
+            <table className="marks">
+              <tbody>
+                {degree.marks.map(({ subject, mark }) => (
+                  <tr key={subject}>
+                    <th scope="row">{subject}</th>
+                    <td>{mark}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </li>
+        {courses.map(({ title, place, when }) => (
+          <li key={title}>
+            <p className="when">{when}</p>
+            <div>
+              <h3>{title}</h3>
+              <p className="place">{place}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Volunteering() {
+  return (
+    <section className="block" id="volunteering">
+      <BlockWord>Volunteering</BlockWord>
+      <div className="volunteering">
+        <Slab
+          picture={{
+            src: foss,
+            alt: "Members of the FOSS Community in suits on the steps of the university",
+            caption: "The FOSS Community in March 2025. Photo by Oshan.",
+          }}
+          height={34}
+          sizes="(max-width: 760px) 92vw, 760px"
+        />
+        <div>
+          <p>
+            For two and a half years I helped run the Free and Open Source Software Community at NSBM: events, hackathons,
+            and sessions about Linux and open source.
+          </p>
+          <ul>
+            {volunteering.map(({ role, when }) => (
+              <li key={role}>
+                <b>{role}</b> {when}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
