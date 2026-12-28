@@ -94,7 +94,7 @@ interface Shot {
   shown: number;
   /** When its text goes, as parts of the way to the next shot. */
   leaving: readonly [start: number, end: number];
-  /** Text next to the room that is longer than the screen. Room and text scroll away together. */
+  /** Text that is longer than the screen, or a screen too low for things to stick. Room and text scroll away together. */
   long: boolean;
 }
 
@@ -267,7 +267,9 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         texts: [...element.querySelectorAll<HTMLElement>("[data-text]")],
         shown: 1,
         leaving: start ? [0.6, 1] : evening ? [0, 0.4] : kind === "room" && width <= 760 ? [0.05, 0.4] : LEAVING[kind],
-        long: start && pin.offsetHeight > screen * 1.05,
+        long:
+          (kind === "room" && pin.offsetHeight > screen * 1.05) ||
+          (pin !== element && !start && getComputedStyle(pin).position !== "sticky"),
       };
       earliest = shot.to + 1;
       return shot;
@@ -501,8 +503,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const dt = Math.min(0.05, (now - last) / 1000);
     checkPace(now - last);
     last = now;
-    // A picture covers the whole screen.
-    if (document.querySelector("dialog[open]")) return;
+    // A picture covers the whole screen, or the page is being printed.
+    if (document.querySelector("dialog[open]") || !canvas.clientWidth) return;
     if (stale || canvas.clientWidth !== width || canvas.clientHeight !== height || window.innerHeight !== screen) measure();
 
     const position = window.scrollY;
@@ -786,8 +788,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       wallsOf(letters, state).some((wall, i) => covers(boxAround(wall.map((point) => lens.toScreen(point, ROOMS[letters[i].id].wall * letters[i].up)))));
     const [ink, away] = bar === "dark" ? [DARK_INK, WHITE] : [LIGHT_INK, BLACK];
     let behind = mix(ground, [8, 10, 26], night * 0.45);
-    const weak = contrast(under(behind, [0.65, 0.68, 0.8]), ink) < 4.5;
-    while (contrast(behind, ink) < 4.7) behind = mix(behind, away, 0.1);
+    const weak = contrast(under(behind, [0.82, 0.84, 0.9]), ink) < 4.5;
+    while (contrast(behind, ink) < 5) behind = mix(behind, away, 0.1);
     root.toggleAttribute("data-covered", covered || weak);
     if (css(behind) === barGround) return;
     barGround = css(behind);
