@@ -63,6 +63,10 @@ const DRIFT = 33;
 /** Longer than this for one picture is too slow, in ms. It takes this many of them to be sure. */
 const TOO_LONG = 28;
 const SURE = 45;
+/** A device that was only busy with something else for a while gets everything back, but not again and again. */
+const QUICK = 19;
+const SURE_AGAIN = 240;
+const CHANCES = 3;
 /** A link that was clicked this long ago is why the page moves now, in ms. */
 const ON_THE_WAY = 1500;
 /** Screens in a second. From the first number on, the camera takes a short cut. At the second one it takes the shortest. */
@@ -290,6 +294,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let slow = paintbox.slow;
   let pace = 0;
   let timed = 0;
+  let chances = paintbox.slow ? 0 : CHANCES;
   let dark = root.dataset.lights === "off" ? 1 : 0;
   const lifts = ROOM_IDS.map(() => 0);
 
@@ -704,7 +709,6 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       height,
       above,
       detail: Math.min(unit * ratio, 160),
-      slow,
       ground,
       night,
       lamp: light,
@@ -734,11 +738,13 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   /** A device that can't keep up while the camera moves gets a simpler picture. */
   function checkPace(length: number, moving: boolean) {
-    if (slow || !moving || length > 250) return;
+    if ((slow && !chances) || !moving || length > 250) return;
     pace = lerp(pace || length, length, 0.06);
-    if (++timed < SURE || pace < TOO_LONG) return;
-    slow = true;
+    if (++timed < (slow ? SURE_AGAIN : SURE) || (slow ? pace > QUICK : pace < TOO_LONG)) return;
+    if (slow) chances--;
+    slow = !slow;
     stale = true;
+    timed = 0;
   }
 
   /* Headings and pictures */

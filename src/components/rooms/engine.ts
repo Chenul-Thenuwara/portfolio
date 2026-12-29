@@ -80,8 +80,6 @@ export interface Scene {
   above: number;
   /** Pixels for one step of the floors, when they are painted. */
   detail: number;
-  /** This device can't keep up, so round things get fewer corners. */
-  slow: boolean;
   ground: Rgb;
   night: number;
   /** The lamp, in pixels, and how far its light goes. */
@@ -125,9 +123,7 @@ const DUSK: Rgb = [14, 20, 52];
 const BALL_RED = rgb("#e0262b");
 
 /** With fewer pixels than this for one step on the floor plan, small details can't be seen. */
-const TINY = 24;
-/** On a slow device this is where it starts. Large rooms stay round everywhere. */
-const TINY_SLOW = 60;
+const TINY = 16;
 
 /** Light gets weaker with the distance from the lamp. */
 function lightAt(scene: Scene, point: Point): Rgb {
@@ -245,7 +241,7 @@ const DIM = 0.62;
 
 function planOf(room: Room, state: RoomState, few: boolean, key: string): Plan {
   const plain = room.outline(state, few);
-  const { shape, from } = rounded(plain, CORNER, few ? 2 : 8, DENT);
+  const { shape, from } = rounded(plain, CORNER, few ? 5 : 8, DENT);
   const middle = inset(plain, room.thickness + DIM);
   return { key, shape, parts: triangles(shape), middle: from.map((corner) => middle[corner]) };
 }
@@ -440,7 +436,7 @@ const shadowTone = (night: number) => mix(DAY_SHADOW, NIGHT_SHADOW, night);
 function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
   const { lens, state, time, night, lampHeight } = scene;
   const lamp = lens.toWorld(scene.lamp);
-  const few = lens.scale() < (scene.slow ? TINY_SLOW : TINY);
+  const few = lens.scale() < TINY;
   const seen = (shape: Shape, z = 0) => shape.map((point) => lens.toScreen(point, z));
   const parts = rooms.map((placed) => {
     const place = placer(placed);
@@ -700,7 +696,7 @@ function addPerson(mesh: Mesh, scene: Scene, walker: Walker, lamp: Point, covere
 
   // The camera is above the middle, so what shows of a body is the side that faces the middle.
   // Nobody can count the arms and corners of somebody who is a few pixels wide.
-  const tiny = lens.scale() < (scene.slow ? TINY_SLOW : TINY);
+  const tiny = lens.scale() < TINY;
   const [x, y]: Point = far > 0.01 ? [(at[0] - lens.x) / far, (at[1] - lens.y) / far] : [0, 1];
   const side = 0.62 + 0.38 * facing(at, [-x, -y], lamp);
   const dim: Rgb = [side, side, lerp(side, 1, 0.25)];
@@ -715,7 +711,7 @@ function addPerson(mesh: Mesh, scene: Scene, walker: Walker, lamp: Point, covere
     add(to, high, -wide);
     mesh.fill(colour, SNUG);
   };
-  const sides = tiny ? 7 : lens.scale() < 50 ? 12 : 18;
+  const sides = tiny ? 10 : lens.scale() < 50 ? 12 : 18;
   const flat = (ahead: number, along: number, across: number, z: number, colour: Rgb) => {
     for (let i = 0; i < sides; i++) {
       const angle = (TURN * i) / sides;

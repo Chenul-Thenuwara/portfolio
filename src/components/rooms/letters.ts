@@ -64,9 +64,9 @@ export interface Room {
 const SOFT = 0.13;
 
 /** Boxes get soft corners. */
-function soften(shape: Shape): Shape {
+function soften(shape: Shape, few = false): Shape {
   const size = Math.min(SOFT, 0.36 * Math.min(distance(shape[0], shape[1]), distance(shape[1], shape[2])));
-  return rounded(shape, size, size < 0.05 ? 2 : 3).shape;
+  return rounded(shape, size, few ? 1 : size < 0.05 ? 2 : 3).shape;
 }
 
 function solid(shape: Shape, height: number, top: string | Rgb, side?: string | Rgb, extra?: Partial<Solid>): Solid {
@@ -75,7 +75,7 @@ function solid(shape: Shape, height: number, top: string | Rgb, side?: string | 
   const colour = typeof top === "string" ? rgb(top) : top;
   return {
     shape: isBox ? soften(outline) : outline,
-    rough: outline.length > 14 ? outline.filter((_, i) => i % 3 === 0) : outline,
+    rough: isBox ? soften(outline, true) : outline.length > 20 ? outline.filter((_, i) => i % 2 === 0) : outline,
     dark: outline,
     height,
     base: 0,
