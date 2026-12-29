@@ -98,7 +98,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
       </article>
       <RoomSection project={next} place="next">
         <p className="room-line">
-          <Link href={`/projects/${next.slug}`}>Next: {next.name}</Link>
+          <Link href={`/projects/${next.slug}`} prefetch={false}>
+            Next: {next.name}
+          </Link>
         </p>
         <p className="room-hint">
           <Link href="/">Back to the whole name</Link>

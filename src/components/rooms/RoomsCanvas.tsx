@@ -24,5 +24,9 @@ export default function RoomsCanvas() {
     stage.current?.refresh();
   }, [path]);
 
-  return <canvas ref={canvas} className="stage" aria-hidden="true" />;
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <canvas ref={canvas} className="stage" />
+    </div>
+  );
 }

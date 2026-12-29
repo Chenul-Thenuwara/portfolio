@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ComponentProps, MouseEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ComponentProps, type MouseEvent } from "react";
 import { projects } from "@/data/projects";
 import { ROOMS } from "@/components/rooms/letters";
 import { getRoomState, usePlace } from "@/components/rooms/state";
@@ -38,9 +38,39 @@ function closeAfterLink({ target, currentTarget }: MouseEvent<HTMLElement>) {
   if ((target as Element).closest("a")) currentTarget.hidePopover();
 }
 
+/**
+ * Loads the project pages one by one while the page stands still, or when somebody points at a link.
+ * Links would do that by themselves, but in the middle of a scroll.
+ */
+function useProjectsAhead() {
+  const router = useRouter();
+  useEffect(() => {
+    const pages = projects.map(({ slug }) => `/projects/${slug}`);
+    let before = window.scrollY;
+    const timer = window.setInterval(() => {
+      const still = window.scrollY === before;
+      before = window.scrollY;
+      if (!still) return;
+      const page = pages.shift();
+      if (page) router.prefetch(page);
+      else window.clearInterval(timer);
+    }, 400);
+    const point = ({ target }: Event) => {
+      const page = target instanceof Element ? target.closest("a")?.pathname : undefined;
+      if (page?.startsWith("/projects/")) router.prefetch(page);
+    };
+    window.addEventListener("pointerover", point, { passive: true });
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerover", point);
+    };
+  }, [router]);
+}
+
 /** The small name in the corner is a menu: one letter for each project. Phones also get a list with words. */
 export default function Header() {
   const place = usePlace();
+  useProjectsAhead();
   return (
     <header className="site-header">
       <nav aria-label="Projects" className="letter-menu">
@@ -73,7 +103,7 @@ export default function Header() {
         <ul>
           {letters.map(({ slug, name, kind, letter, shape }) => (
             <li key={slug} data-room={letter}>
-              <Link href={`/projects/${slug}`} className="menu-project">
+              <Link href={`/projects/${slug}`} prefetch={false} className="menu-project">
                 {shape}
                 <b>{name}</b>
                 <span>{kind}</span>

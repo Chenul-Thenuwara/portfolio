@@ -31,7 +31,7 @@ export default function Slab({ picture, opens, to, larger, sizes, height = 26 }:
     <figure className="slab" data-shape={shape} style={{ "--ratio": src.width / src.height } as React.CSSProperties}>
       <div className="slab-slot" data-slab={height} data-radius={radius} data-opens={opens} style={{ borderRadius: radius }}>
         {to ? (
-          <Link href={to} tabIndex={-1}>
+          <Link href={to} prefetch={false} tabIndex={-1}>
             {image}
           </Link>
         ) : larger ? (

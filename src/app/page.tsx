@@ -86,7 +86,9 @@ function Showing({ project }: { project: Project }) {
       <div className="showing-text" data-text>
         <h3>{kind}</h3>
         <p>{summary}</p>
-        <Link href={`/projects/${slug}`}>More about {name}</Link>
+        <Link href={`/projects/${slug}`} prefetch={false}>
+          More about {name}
+        </Link>
       </div>
     </section>
   );
@@ -94,29 +96,27 @@ function Showing({ project }: { project: Project }) {
 
 function WholeName() {
   return (
-    <section className="evening" data-shot="name" data-evening>
-      <div className="hero" data-pin>
-        <div className="hero-text" data-text>
-          <h2>That&rsquo;s the whole name.</h2>
-          <ul className="index">
-            {projects.map(({ slug, name, kind }) => (
-              <li key={slug}>
-                <Link href={`/projects/${slug}`}>
-                  <b>{name}</b> {kind}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="name-frame" data-frame />
+    <section className="hero evening" data-shot="name" data-evening>
+      <div className="hero-text" data-text>
+        <h2>That&rsquo;s the whole name.</h2>
+        <ul className="index">
+          {projects.map(({ slug, name, kind }) => (
+            <li key={slug}>
+              <Link href={`/projects/${slug}`} prefetch={false}>
+                <b>{name}</b> {kind}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
+      <div className="name-frame" data-frame />
     </section>
   );
 }
 
 function Others() {
   return (
-    <section className="block" id="more">
+    <section className="block" id="more" data-text>
       <BlockWord>More</BlockWord>
       <div className="two-up">
         {otherProjects.map(({ name, text, built }) => (

@@ -33,18 +33,16 @@ export default function RoomSection({ project, id, place, children }: Props) {
   );
   return (
     <section id={id} className="room" data-shot="room" data-room={letter} data-place={place}>
-      <div className="room-pin" data-pin>
-        <div className="room-caption" data-text>
-          <BlockWord as={place === "start" ? "h1" : "h2"}>{name}</BlockWord>
-          {children ?? <p className="room-line">{line}</p>}
-          {!place && game}
-        </div>
-        <div className="room-side">
-          <div className="room-frame" data-frame />
-          {place === "start" && <div data-text>{game}</div>}
-        </div>
-        {place !== "next" && <RoomControls room={letter} />}
+      <div className="room-caption" data-text>
+        <BlockWord as={place === "start" ? "h1" : "h2"}>{name}</BlockWord>
+        {children ?? <p className="room-line">{line}</p>}
+        {!place && game}
       </div>
+      <div className="room-side">
+        <div className="room-frame" data-frame />
+        {place === "start" && <div data-text>{game}</div>}
+      </div>
+      {place !== "next" && <RoomControls room={letter} />}
     </section>
   );
 }

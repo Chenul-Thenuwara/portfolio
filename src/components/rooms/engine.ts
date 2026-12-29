@@ -539,13 +539,13 @@ const HIPS = 0.8;
 const LEAN = 0.5;
 const TORCH = rgb("#ffc474");
 
-function peopleIn({ people, crowd, lens, width, height }: Scene): Walker[] {
+function peopleIn({ people, crowd, lens, width, height, above }: Scene): Walker[] {
   const edge = lens.scale() * 4;
   return people.flatMap((person) => {
     const { at, angle, size } = person;
     const up = smooth(crowd * person.shown);
     const [x, y] = lens.toScreen(at);
-    if (up < 0.02 || x < -edge || y < -edge || x > width + edge || y > height + edge) return [];
+    if (up < 0.02 || x < -edge || y < -above - edge || x > width + edge || y > height - above + edge) return [];
     const [c, s] = [Math.cos(angle) * size, Math.sin(angle) * size];
     return [{ person, at, ahead: [c, s], right: [-s, c], up, height: HEAD * size * up }];
   });
