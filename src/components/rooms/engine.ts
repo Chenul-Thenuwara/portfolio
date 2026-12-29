@@ -11,13 +11,14 @@ import {
   inset,
   lerp,
   normal,
+  rounded,
   smooth,
   triangles,
   TURN,
   type Point,
   type Shape,
 } from "./geometry";
-import { BALL, filmLight, ROOM_IDS, ROOMS, trackAt, type RoomId, type Solid } from "./letters";
+import { BALL, filmLight, ROOM_IDS, ROOMS, trackAt, type Room, type RoomId, type Solid } from "./letters";
 import { Mesh, type FloorPicture, type Ink, type Painter, type Part } from "./paint";
 import type { RoomState } from "./state";
 
@@ -79,6 +80,8 @@ export interface Scene {
   above: number;
   /** Pixels for one step of the floors, when they are painted. */
   detail: number;
+  /** This device can't keep up, so round things get fewer corners. */
+  slow: boolean;
   ground: Rgb;
   night: number;
   /** The lamp, in pixels, and how far its light goes. */
@@ -117,10 +120,14 @@ const WALL_SHADE_NIGHT = rgb("#171d47");
 const WALL_TOP = rgb("#ffffff");
 const WALL_TOP_NIGHT = rgb("#8490d6");
 const NIGHT = rgb("#141a40");
+/** The dark along the foot of the walls. */
+const DUSK: Rgb = [14, 20, 52];
 const BALL_RED = rgb("#e0262b");
 
 /** With fewer pixels than this for one step on the floor plan, small details can't be seen. */
 const TINY = 24;
+/** On a slow device this is where it starts. Large rooms stay round everywhere. */
+const TINY_SLOW = 60;
 
 /** Light gets weaker with the distance from the lamp. */
 function lightAt(scene: Scene, point: Point): Rgb {
@@ -142,39 +149,74 @@ interface Edge {
   a: Point;
   b: Point;
   out: Point;
+  /** Where the surface looks at both ends. On a curve it turns bit by bit. */
+  outA: Point;
+  outB: Point;
   middle: Point;
 }
 
 interface Standing {
   solid: Solid;
   shape: Shape;
+  dark: Shape;
   edges: Edge[];
   middle: Point;
   anchor: Point;
 }
 
+/** The outline on the floor plan of the room. */
+interface Plan {
+  key: string;
+  shape: Shape;
+  parts: number[];
+  /** For each corner, a place on the floor away from the wall. */
+  middle: Shape;
+}
+
 interface Built {
   key: string;
-  /** The outline on the floor plan of the room, and where it stands. */
-  plan: Shape;
+  plan: Plan;
+  /** The outline where it stands. */
   outline: Shape;
-  parts: number[];
   inside: Shape;
+  /** How far the dark along the walls goes. */
+  dim: Shape;
   outer: Edge[];
   inner: Edge[];
   furniture: Standing[];
 }
 
-function edgesOf(shape: Shape, longest = Infinity, inwards = false): Edge[] {
+/** Two sides that meet at a flatter angle than this belong to one curve. The numbers are cosines. */
+const CURVE = { room: 0.6, letter: 0.94 } as const;
+
+function edgesOf(shape: Shape, { longest = Infinity, inwards = false, curve = CURVE.room as number } = {}): Edge[] {
+  const count = shape.length;
+  const sign = inwards ? -1 : 1;
+  const outs = shape.map((from, i): Point => {
+    const [x, y] = normal(from, shape[(i + 1) % count]);
+    return [x * sign, y * sign];
+  });
+  const lengths = shape.map((from, i) => distance(from, shape[(i + 1) % count]));
+  /** Where the surface looks at the start of side `i`, seen from side `own`. */
+  const turning = (i: number, own: number): Point => {
+    const before = (i + count - 1) % count;
+    const [a, b] = [outs[before], outs[i]];
+    if (a[0] * b[0] + a[1] * b[1] < curve) return outs[own];
+    // A long flat side stays flat, and the curve starts next to it.
+    if (lengths[before] > lengths[i] * 3) return a;
+    if (lengths[i] > lengths[before] * 3) return b;
+    return direction([0, 0], [a[0] + b[0], a[1] + b[1]]);
+  };
   return shape.flatMap((from, i) => {
-    const to = shape[(i + 1) % shape.length];
-    const n = normal(from, to);
-    const out: Point = inwards ? [-n[0], -n[1]] : n;
+    const next = (i + 1) % count;
+    const to = shape[next];
+    const out = outs[i];
+    const [start, end] = [turning(i, i), turning(next, i)];
     const parts = Math.max(1, Math.ceil(distance(from, to) / longest));
     return Array.from({ length: parts }, (_, part) => {
       const a = along(from, to, part / parts);
       const b = along(from, to, (part + 1) / parts);
-      return { a, b, out, middle: along(a, b, 0.5) };
+      return { a, b, out, outA: part ? out : start, outB: part + 1 < parts ? out : end, middle: along(a, b, 0.5) };
     });
   });
 }
@@ -190,33 +232,44 @@ function placer({ at, turn }: PlacedRoom) {
   return ([x, y]: Point): Point => [at[0] + x * c - y * s, at[1] + x * s + y * c];
 }
 
-/** With `few`, round things get half as many corners. */
 function stand(solid: Solid, place: (point: Point) => Point, few: boolean): Standing {
-  const every = few && solid.shape.length > 14 ? 2 : 1;
-  const shape = solid.shape.filter((_, i) => i % every === 0).map(place);
-  return { solid, shape, edges: edgesOf(shape), middle: centre(shape), anchor: place(solid.anchor) };
+  const shape = (few ? solid.rough : solid.shape).map(place);
+  return { solid, shape, dark: solid.dark.map(place), edges: edgesOf(shape), middle: centre(shape), anchor: place(solid.anchor) };
+}
+
+/** How far the soft corners of the walls go along both sides. */
+const CORNER = 0.54;
+const DENT = 0.3;
+/** How far it is a little darker along the walls. */
+const DIM = 0.62;
+
+function planOf(room: Room, state: RoomState, few: boolean, key: string): Plan {
+  const plain = room.outline(state, few);
+  const { shape, from } = rounded(plain, CORNER, few ? 2 : 8, DENT);
+  const middle = inset(plain, room.thickness + DIM);
+  return { key, shape, parts: triangles(shape), middle: from.map((corner) => middle[corner]) };
 }
 
 function build(placed: PlacedRoom, state: RoomState, few: boolean): Built {
   const room = ROOMS[placed.id];
-  const { top, right } = state.plot;
   const name = `${room.id} ${few}`;
-  const key = `${placed.at} ${placed.turn.toFixed(4)} ${room.id === "L" ? `${top} ${right}` : ""}`;
+  const land = room.id === "L" ? `${state.plot.top} ${state.plot.right}` : "";
+  const key = `${placed.at} ${placed.turn.toFixed(4)} ${land}`;
   const known = built.get(name);
   if (known?.key === key) return known;
 
   const place = placer(placed);
-  const plan = room.outline(state);
-  const outline = plan.map(place);
+  const plan = known?.plan.key === land ? known.plan : planOf(room, state, few, land);
+  const outline = plan.shape.map(place);
   const inside = inset(outline, room.thickness);
   const parts: Built = {
     key,
     plan,
     outline,
-    parts: triangles(plan),
     inside,
-    outer: edgesOf(outline, 1.7),
-    inner: edgesOf(inside, 1.7, true),
+    dim: plan.middle.map(place),
+    outer: edgesOf(outline, { longest: 1.7 }),
+    inner: edgesOf(inside, { longest: 1.7, inwards: true }),
     furniture: ((few && room.sketch) || room.furniture).map((solid) => stand(solid, place, few)),
   };
   built.set(name, parts);
@@ -263,8 +316,8 @@ function addWall(mesh: Mesh, lens: Lens, edges: Edge[], height: number, lamp: Po
   for (const edge of edges) {
     if (!visible(edge, lens)) continue;
     mesh.next(distance(edge.middle, eye));
-    const a = colour(edge.a, smooth(facing(edge.a, edge.out, lamp) * 1.45));
-    const b = colour(edge.b, smooth(facing(edge.b, edge.out, lamp) * 1.45));
+    const a = colour(edge.a, smooth(facing(edge.a, edge.outA, lamp) * 1.45));
+    const b = colour(edge.b, smooth(facing(edge.b, edge.outB, lamp) * 1.45));
     trace(mesh, lens, edge.a, edge.b, 0, height);
     mesh.fill([a, b, b, a], SNUG);
   }
@@ -282,24 +335,30 @@ const OF_PEOPLE: Rgb = [0, 255, 0];
 const OF_BLOCKS: Rgb = [0, 0, 255];
 
 /** The shadow of thin walls along an outline: a strip from each piece to where its top falls. */
-function addStrips(mesh: Mesh, lens: Lens, shape: Shape, tip: (point: Point) => Point, of: Rgb) {
-  const ink = { grow: Mesh.soft };
-  // It starts a hair away from the lamp, or its soft edge would show in front of the lit side of the wall.
-  const hair = (2 * Mesh.soft) / lens.scale();
-  const line = shape.map((foot): [Point, Point] => {
-    const end = tip(foot);
-    return [along(foot, end, Math.min(1, hair / (distance(foot, end) || 1))), end];
-  });
+function addStrips(mesh: Mesh, lens: Lens, shape: Shape, lamp: Point, tip: (point: Point) => Point, of: Rgb) {
+  const ink = blurred();
+  const hair = (2 * Mesh.blur) / lens.scale();
+  const line = shape.map((foot): [Point, Point] => [foot, tip(foot)]);
   let [a, end] = line[line.length - 1];
   for (const [b, next] of line) {
-    mesh.see(lens, a);
-    mesh.see(lens, b);
+    const out = normal(a, b);
+    // On the lit side of the wall it starts a little away from it, or its soft edge would show in front of the wall.
+    const start = (foot: Point, top: Point): Point => {
+      const [x, y] = direction(foot, lamp);
+      const lit = x * out[0] + y * out[1];
+      return lit > 0 ? along(foot, top, Math.min(1, hair / Math.max(0.2, lit) / (distance(foot, top) || 1))) : foot;
+    };
+    mesh.see(lens, start(a, end));
+    mesh.see(lens, start(b, next));
     mesh.see(lens, next);
     mesh.see(lens, end);
     mesh.fill(of, ink);
     [a, end] = [b, next];
   }
 }
+
+/** The edges of a shadow fade out softly. */
+const blurred = (): Ink => ({ grow: Mesh.blur, soft: Mesh.blur });
 
 /**
  * Goes once around a thing without dents that is pulled away from a point. `add` gets every corner, and whether it
@@ -381,7 +440,7 @@ const shadowTone = (night: number) => mix(DAY_SHADOW, NIGHT_SHADOW, night);
 function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
   const { lens, state, time, night, lampHeight } = scene;
   const lamp = lens.toWorld(scene.lamp);
-  const few = lens.scale() < TINY;
+  const few = lens.scale() < (scene.slow ? TINY_SLOW : TINY);
   const seen = (shape: Shape, z = 0) => shape.map((point) => lens.toScreen(point, z));
   const parts = rooms.map((placed) => {
     const place = placer(placed);
@@ -395,13 +454,13 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
   mesh.clear();
 
   const shadows = mesh.part(() => {
-    const ink = { grow: Mesh.soft };
+    const ink = blurred();
     for (const { placed, shell, furniture, wall } of parts) {
-      addStrips(mesh, lens, shell.outline, shadowAt(wall, lamp, lampHeight), OF_ROOMS);
-      for (const { solid, shape } of furniture) {
+      addStrips(mesh, lens, shell.outline, lamp, shadowAt(wall, lamp, lampHeight), OF_ROOMS);
+      for (const { solid, dark } of furniture) {
         if (solid.base) continue;
         const tip = shadowAt(solid.height * placed.up, lamp, lampHeight);
-        pull(shape, lamp, (corner, moves) => mesh.see(lens, moves ? tip(corner) : corner));
+        pull(dark, lamp, (corner, moves) => mesh.see(lens, moves ? tip(corner) : corner));
         mesh.fill(OF_ROOMS, ink);
       }
     }
@@ -413,7 +472,7 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
     const own = placed.lit * 0.9;
     return {
       id: placed.id,
-      part: mesh.part(() => mesh.shape(seen(shell.outline), colour, { own, parts: shell.parts, on: shell.plan })),
+      part: mesh.part(() => mesh.shape(seen(shell.outline), colour, { own, parts: shell.plan.parts, on: shell.plan.shape })),
       strength,
       film: filmLight(state.film, time),
       filmStrength: placed.id === "C" ? 0.42 * Math.max(placed.lit, clamp(night * 2)) * strength : 0,
@@ -423,9 +482,7 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
   const solids = mesh.part(() => {
     // A little less light where the floor meets the walls.
     for (const { shell } of parts) {
-      for (const width of [0.475, 0.225]) {
-        mesh.band(seen(shell.inside), seen(inset(shell.inside, width)), [14, 20, 52], { alpha: 0.09 + night * 0.08 });
-      }
+      mesh.blend(seen(shell.inside), seen(shell.dim), DUSK, DUSK, [0.22 + night * 0.18, 0]);
     }
     mesh.sort(() => {
       for (const { placed, shell, furniture, wall } of parts) {
@@ -448,7 +505,7 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
       for (const { at, z, radius, colour, strength, off, day } of ROOMS[placed.id].glows?.(state, time) ?? []) {
         const on = Math.max(placed.lit, off ? 0 : lerp(day ?? 0, 1, dusk));
         if (on < 0.02) continue;
-        mesh.glow(walls, lens.toScreen(place(at), z), radius * lens.scale(z), colour, strength * on * solidity(placed), shell.parts);
+        mesh.glow(walls, lens.toScreen(place(at), z), radius * lens.scale(z), colour, strength * on * solidity(placed), shell.plan.parts);
       }
     }
   });
@@ -489,34 +546,55 @@ function addThing(mesh: Mesh, scene: Scene, lamp: Point, placed: PlacedRoom, thi
     solid.glows
       ? mix(ground, colour, strength)
       : under(mix(ground, mix(colour, NIGHT, night * 0.3 * (1 - own)), strength), light);
-  const side = (at: Point, out: Point) => paint(mix(solid.side, solid.top, 0.55 * facing(at, out, lamp)));
+  const top = paint(solid.top);
+  const dull = paint(solid.side);
+  const side = (at: Point, out: Point) => mix(dull, top, 0.55 * facing(at, out, lamp));
 
   mesh.next(distance(anchor, eye) - solid.order * 0.01);
   const corner = lens.toScreen(shape[0], height);
-  const size = distance(corner, screen);
-  const flat = distance(corner, lens.toScreen(shape[0], base)) < 1.2;
-  if (flat || (shape.length > 6 && size < 24)) {
-    // Small on the screen: one face is enough for all sides.
-    const [x, y] = direction(middle, eye);
-    const front = side(middle, [x, y]);
-    const [left, right] = flat ? [front, front] : [side(middle, [-y, x]), side(middle, [y, -x])];
-    const colours: Rgb[] = [];
-    pull(shape, eye, (corner, moves) => {
-      mesh.see(lens, corner, moves ? height : base);
-      if (flat) return;
-      const across = ((corner[0] - middle[0]) * y - (corner[1] - middle[1]) * x) / (distance(shape[0], middle) || 1);
-      colours.push(across < 0 ? mix(front, left, Math.min(1, -across)) : mix(front, right, Math.min(1, across)));
-    });
-    mesh.fill(flat ? front : colours, SNUG);
+  if (distance(corner, lens.toScreen(shape[0], base)) < 1.2) {
+    // Almost no side shows, so one colour is enough for it.
+    pull(shape, eye, (corner, moves) => mesh.see(lens, corner, moves ? height : base));
+    mesh.fill(side(middle, direction(middle, eye)), SNUG);
   } else {
-    for (const edge of edges) {
-      if (!visible(edge, lens)) continue;
-      trace(mesh, lens, edge.a, edge.b, base, height);
-      mesh.fill(side(edge.middle, edge.out), SNUG);
-    }
+    addSides(mesh, lens, edges, base, height, side);
   }
   for (const corner of shape) mesh.see(lens, corner, height);
-  mesh.fill(paint(solid.top), SNUG);
+  mesh.fill(top, SNUG);
+}
+
+/** The triangles between a row of corners and the same row on its way back. */
+const ladders: number[][] = [];
+function ladder(n: number): number[] {
+  return (ladders[n] ??= Array.from({ length: n - 1 }, (_, i) => [i, i + 1, 2 * n - 2 - i, i, 2 * n - 2 - i, 2 * n - 1 - i]).flat());
+}
+
+/** The sides that show, as one surface that goes around the corners without a seam. */
+function addSides(mesh: Mesh, lens: Lens, edges: Edge[], base: number, height: number, colour: (at: Point, out: Point) => Rgb) {
+  const shows = edges.map((edge) => visible(edge, lens));
+  // The first side that shows comes after one that doesn't.
+  const start = shows.findIndex((is, i) => is && !shows[(i + shows.length - 1) % shows.length]);
+  if (start < 0) return;
+  const line: Point[] = [];
+  const colours: Rgb[] = [];
+  let before: Edge | null = null;
+  for (let i = start; shows[i % edges.length] && i < start + edges.length; i++) {
+    const edge = edges[i % edges.length];
+    if (before?.outB[0] !== edge.outA[0] || before.outB[1] !== edge.outA[1]) {
+      line.push(edge.a);
+      colours.push(colour(edge.a, edge.outA));
+    }
+    line.push(edge.b);
+    colours.push(colour(edge.b, edge.outB));
+    before = edge;
+  }
+  const n = line.length;
+  for (let i = 0; i < n; i++) mesh.see(lens, line[i], base);
+  for (let i = n - 1; i >= 0; i--) {
+    mesh.see(lens, line[i], height);
+    colours.push(colours[i]);
+  }
+  mesh.fill(colours, { grow: SNUG.grow, parts: ladder(n) });
 }
 
 /* People */
@@ -558,7 +636,10 @@ const beside = ({ at, ahead, right }: Walker, a: number, r: number): Point => [
 ];
 
 /** The outline of a shadow from the feet to the head: height, half of its width there, and a little extra length. */
-const SHADOW = [[0, 0.12, -0.08], [HIPS, 0.18, 0], [SHOULDERS, 0.24, 0], [HEAD, 0.15, 0], [HEAD, 0.09, 0.14]] as const;
+const SHADOW = [
+  [0, 0.07, -0.1], [0, 0.12, -0.04], [HIPS, 0.18, 0], [1.15, 0.24, 0], [SHOULDERS, 0.25, 0], [SHOULDERS, 0.2, 0.08],
+  [HEAD, 0.13, -0.03], [HEAD, 0.15, 0.04], [HEAD, 0.12, 0.12], [HEAD, 0.05, 0.17],
+] as const;
 
 function addShadowOf(mesh: Mesh, { person: { at, size }, up }: Walker, lens: Lens, lamp: Point, lampHeight: number) {
   const [x, y] = direction(lamp, at);
@@ -571,7 +652,7 @@ function addShadowOf(mesh: Mesh, { person: { at, size }, up }: Walker, lens: Len
   };
   for (const part of SHADOW) add(part, -1);
   for (let i = SHADOW.length - 1; i >= 0; i--) add(SHADOW[i], 1);
-  mesh.fill(OF_PEOPLE, { grow: Mesh.soft });
+  mesh.fill(OF_PEOPLE, blurred());
 }
 
 function addPeople(scene: Scene, rooms: PlacedRoom[]) {
@@ -604,6 +685,9 @@ function addPeople(scene: Scene, rooms: PlacedRoom[]) {
   return { shadows, torches, bodies };
 }
 
+/** Corners between the two ends of a line, so far across and so far out. */
+const ROUND_END = [135, 90, 45].map((angle) => [Math.cos((angle * TURN) / 360), Math.sin((angle * TURN) / 360)] as const);
+
 /** From the shoes to the hair. */
 function addPerson(mesh: Mesh, scene: Scene, walker: Walker, lamp: Point, covered: boolean) {
   const { lens, night, ground } = scene;
@@ -615,20 +699,23 @@ function addPerson(mesh: Mesh, scene: Scene, walker: Walker, lamp: Point, covere
   const paint = (colour: Rgb): Rgb => under(mix(ground, mix(colour, NIGHT, night * 0.22), up), light);
 
   // The camera is above the middle, so what shows of a body is the side that faces the middle.
+  // Nobody can count the arms and corners of somebody who is a few pixels wide.
+  const tiny = lens.scale() < (scene.slow ? TINY_SLOW : TINY);
   const [x, y]: Point = far > 0.01 ? [(at[0] - lens.x) / far, (at[1] - lens.y) / far] : [0, 1];
   const side = 0.62 + 0.38 * facing(at, [-x, -y], lamp);
   const dim: Rgb = [side, side, lerp(side, 1, 0.25)];
   const upTo = (from: Point, low: number, to: Point, high: number, thin: number, wide: number, colour: Rgb) => {
-    const add = (point: Point, z: number, w: number) => mesh.see(lens, [point[0] - y * w, point[1] + x * w], z * tall);
+    const add = (point: Point, z: number, w: number, out = 0) =>
+      mesh.see(lens, [point[0] - y * w - x * out, point[1] + x * w - y * out], z * tall);
     add(from, low, -thin);
+    // Hands, shoes and the hem of a coat are round.
+    if (!tiny) for (const [w, out] of ROUND_END) add(from, low, w * thin, out * Math.min(thin, 0.1));
     add(from, low, thin);
     add(to, high, wide);
     add(to, high, -wide);
     mesh.fill(colour, SNUG);
   };
-  // Nobody can count the arms and corners of somebody who is a few pixels wide.
-  const tiny = lens.scale() < TINY;
-  const sides = tiny ? 6 : 10;
+  const sides = tiny ? 7 : lens.scale() < 50 ? 12 : 18;
   const flat = (ahead: number, along: number, across: number, z: number, colour: Rgb) => {
     for (let i = 0; i < sides; i++) {
       const angle = (TURN * i) / sides;
@@ -689,7 +776,7 @@ function addBall(mesh: Mesh, scene: Scene, placed: PlacedRoom, at: Point) {
       x + ((lamp[0] - x) / reach) * radius * 0.55 * off,
       y + ((lamp[1] - y) / reach) * radius * 0.55 * off,
       radius * lerp(0.05, 1, t),
-      40,
+      64,
     );
   };
   mesh.shape(ring(1), dark);
@@ -722,11 +809,11 @@ function addBlocks(scene: Scene) {
     for (const { feet, height, parts } of all) {
       const tip = shadowAt(height, lamp, blockLampHeight);
       feet.forEach((shape, i) => {
-        addStrips(loose, lens, shape, tip, OF_BLOCKS);
+        addStrips(loose, lens, shape, lamp, tip, OF_BLOCKS);
         for (const corner of shape) loose.see(lens, corner);
         loose.fill(OF_BLOCKS, { parts: parts?.[i] });
         for (const corner of shape) loose.see(lens, tip(corner));
-        loose.fill(OF_BLOCKS, { grow: Mesh.soft, parts: parts?.[i] });
+        loose.fill(OF_BLOCKS, { ...blurred(), parts: parts?.[i] });
       });
     }
   });
@@ -738,7 +825,7 @@ function addBlocks(scene: Scene) {
         const lit = mix(ground, mix(BLOCK_LIT, BLOCK_LIT_NIGHT, night * 0.85), 0.9 * strength);
         const shade = mix(ground, mix(BLOCK_SHADE, WALL_SHADE_NIGHT, night * 0.85), 0.76 * strength);
         for (const shape of feet) {
-          addWall(loose, lens, edgesOf(shape, 90), height, lamp, (at, bright) =>
+          addWall(loose, lens, edgesOf(shape, { longest: 90, curve: CURVE.letter }), height, lamp, (at, bright) =>
             under(mix(shade, lit, bright), mix(lightAt(scene, lens.toScreen(at)), ROOM_LIGHT, night * 0.4)),
           );
         }

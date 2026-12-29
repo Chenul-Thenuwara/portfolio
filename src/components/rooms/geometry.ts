@@ -22,7 +22,8 @@ export function arc(
   });
 }
 
-export function disc(x: number, y: number, radius: number, sides = 20): Point[] {
+/** Larger discs get more corners, so all of them look round. */
+export function disc(x: number, y: number, radius: number, sides = Math.round(50 * sqrt(radius))): Point[] {
   return arc(x, y, radius, 0, TURN * (1 - 1 / sides), sides - 1);
 }
 
@@ -47,11 +48,74 @@ export function roundedBox(x: number, y: number, w: number, d: number, radius: n
   const top = y - d / 2 + r;
   const bottom = y + d / 2 - r;
   return [
-    ...arc(right, top, r, -PI / 2, 0, 5),
-    ...arc(right, bottom, r, 0, PI / 2, 5),
-    ...arc(left, bottom, r, PI / 2, PI, 5),
-    ...arc(left, top, r, PI, 1.5 * PI, 5),
+    ...arc(right, top, r, -PI / 2, 0, 8),
+    ...arc(right, bottom, r, 0, PI / 2, 8),
+    ...arc(left, bottom, r, PI / 2, PI, 8),
+    ...arc(left, top, r, PI, 1.5 * PI, 8),
   ];
+}
+
+/**
+ * The same clockwise shape without its sharp corners. `size` is how far a round corner goes along both sides, `dent` the
+ * same for corners that point inwards. `steps` are for a right angle. `from` says which old corner each new one comes from.
+ */
+export function rounded(shape: Shape, size: number, steps: number, dent = size): { shape: Point[]; from: number[] } {
+  const n = shape.length;
+  const sharp = shape.map((point, i) => {
+    const a = normal(shape[(i + n - 1) % n], point);
+    const b = normal(point, shape[(i + 1) % n]);
+    return a[0] * b[0] + a[1] * b[1] < 0.8;
+  });
+  /** Goes along the shape from a sharp corner, but never further than half of the way to the next one. */
+  const walk = (start: number, step: 1 | -1) => {
+    const passed: number[] = [];
+    let way = 0;
+    let i = start;
+    do {
+      const next = (i + step + n) % n;
+      way += distance(shape[i], shape[next]);
+      i = next;
+    } while (!sharp[i]);
+    const isDent = bend(shape[(start + n - 1) % n], shape[start], shape[(start + 1) % n]) < 0;
+    let left = Math.min(isDent ? dent : size, way * 0.45);
+    for (i = start; ; ) {
+      const next = (i + step + n) % n;
+      const d = distance(shape[i], shape[next]);
+      if (d >= left) {
+        const t = left / d;
+        return { at: [lerp(shape[i][0], shape[next][0], t), lerp(shape[i][1], shape[next][1], t)] as Point, passed };
+      }
+      left -= d;
+      passed.push(next);
+      i = next;
+    }
+  };
+  const ends = sharp.map((is, i) => (is ? [walk(i, -1), walk(i, 1)] : null));
+  const gone = new Set(ends.flatMap((end) => end?.flatMap(({ passed }) => passed) ?? []));
+  const found: Point[] = [];
+  const from: number[] = [];
+  shape.forEach((corner, i) => {
+    const end = ends[i];
+    if (!end) {
+      if (gone.has(i)) return;
+      found.push(corner);
+      from.push(i);
+      return;
+    }
+    const [{ at: a }, { at: b }] = end;
+    // Every step turns by the same angle, so even a very sharp corner has a round tip.
+    const [m1, m2] = [normal(a, corner), normal(corner, b)];
+    const turn = Math.acos(clamp(m1[0] * m2[0] + m1[1] * m2[1], -1, 1));
+    const count = Math.max(steps, Math.ceil((turn / (PI / 2)) * steps));
+    for (let step = 0; step <= count; step++) {
+      const angle = (turn * step) / count;
+      const t = sin(angle) / (sin(angle) + sin(turn - angle) || 1);
+      const [k, l, m] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+      found.push([a[0] * k + corner[0] * l + b[0] * m, a[1] * k + corner[1] * l + b[1] * m]);
+      from.push(i);
+    }
+  });
+  return { shape: found, from };
 }
 
 export function area(shape: Shape): number {

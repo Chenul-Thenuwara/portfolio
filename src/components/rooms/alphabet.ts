@@ -18,7 +18,7 @@ const bar = (left: number, top: number, right: number, bottom: number) =>
   box((left + right) / 2, (top + bottom) / 2, right - left, bottom - top);
 
 function ring(x: number, y: number, rx: number, ry: number, from: number, to: number): Point[] {
-  const steps = Math.ceil((Math.abs(to - from) / PI) * 18);
+  const steps = Math.ceil((Math.abs(to - from) / PI) * 28);
   return [
     ...arc(x, y, [rx, ry], from, to, steps),
     ...arc(x, y, [rx - STROKE, ry - STROKE], to, from, steps),
@@ -30,10 +30,10 @@ function bowl(x: number, rx: number, height: number, stroke: number): Point[] {
   const ry = height / 2;
   return [
     [1.5, 0],
-    ...arc(x, ry, [rx, ry], -PI / 2, PI / 2, 16),
+    ...arc(x, ry, [rx, ry], -PI / 2, PI / 2, 26),
     [1.5, height],
     [1.5, height - stroke],
-    ...arc(x, ry, [rx - stroke, ry - stroke], PI / 2, -PI / 2, 16),
+    ...arc(x, ry, [rx - stroke, ry - stroke], PI / 2, -PI / 2, 26),
     [1.5, stroke],
   ];
 }
@@ -43,8 +43,8 @@ const roundLeft = ring(4.9, 5, 4.9, 5, PI / 2 - 0.03, 1.5 * PI + 0.03);
 const roundRight = ring(4.9, 5, 4.9, 5, -PI / 2 - 0.03, PI / 2 + 0.03);
 
 const S_LINE = [
-  ...arc(3.7, 3.06, [2.55, 1.94], -0.42, -1.5 * PI, 22),
-  ...arc(3.7, 6.94, [2.55, 1.94], -PI / 2 + 0.14, PI - 0.42, 22),
+  ...arc(3.7, 3.06, [2.55, 1.94], -0.42, -1.5 * PI, 32),
+  ...arc(3.7, 6.94, [2.55, 1.94], -PI / 2 + 0.14, PI - 0.42, 32),
 ];
 
 const GLYPHS: Record<string, Glyph> = {
@@ -128,8 +128,8 @@ const GLYPHS: Record<string, Glyph> = {
     sides: [0.8, 0.8],
     pieces: [
       [
-        [0, 0], [2.55, 0], ...arc(3.8, 6.2, [1.25, 1.25], PI, 0, 12), [5.05, 0],
-        [7.6, 0], ...arc(3.8, 6.2, [3.8, 3.8], 0, PI, 22),
+        [0, 0], [2.55, 0], ...arc(3.8, 6.2, [1.25, 1.25], PI, 0, 18), [5.05, 0],
+        [7.6, 0], ...arc(3.8, 6.2, [3.8, 3.8], 0, PI, 34),
       ],
     ],
   },

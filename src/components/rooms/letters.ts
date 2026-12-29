@@ -1,5 +1,5 @@
 import { rgb, mix, type Rgb } from "./colour";
-import { arc, area, box, centre, clockwise, disc, smooth, TURN, type Point, type Shape } from "./geometry";
+import { arc, area, box, centre, clockwise, disc, distance, rounded, smooth, TURN, type Point, type Shape } from "./geometry";
 import type { RoomState } from "./state";
 
 export type RoomId = "C" | "H" | "E" | "N" | "U" | "L";
@@ -8,6 +8,10 @@ export const ROOM_IDS: readonly RoomId[] = ["C", "H", "E", "N", "U", "L"];
 /** Something standing on the floor: an outline pulled up to a height. */
 export interface Solid {
   shape: Shape;
+  /** The same with fewer corners, for when it is tiny on the screen. */
+  rough: Shape;
+  /** What its shadow is made of. Nobody sees soft corners there, because the edge is soft anyway. */
+  dark: Shape;
   height: number;
   /** Where it starts, for things that stand on other things. */
   base: number;
@@ -46,7 +50,8 @@ export interface Room {
   lampHeight: number;
   /** The space the room takes when you visit it, and how far it is turned by then. */
   view: { width: number; height: number; middle: Point; turn: number };
-  outline: (state: RoomState) => Shape;
+  /** With `few`, round walls have fewer corners. */
+  outline: (state: RoomState, few: boolean) => Shape;
   furniture: readonly Solid[];
   /** The same with less in it, for when the room is tiny on the screen. */
   sketch?: readonly Solid[];
@@ -55,11 +60,23 @@ export interface Room {
   glows?: (state: RoomState, time: number) => Glow[];
 }
 
+/** How soft the corners of furniture are, at most. */
+const SOFT = 0.13;
+
+/** Boxes get soft corners. */
+function soften(shape: Shape): Shape {
+  const size = Math.min(SOFT, 0.36 * Math.min(distance(shape[0], shape[1]), distance(shape[1], shape[2])));
+  return rounded(shape, size, size < 0.05 ? 2 : 3).shape;
+}
+
 function solid(shape: Shape, height: number, top: string | Rgb, side?: string | Rgb, extra?: Partial<Solid>): Solid {
   const outline = clockwise(shape);
+  const isBox = outline.length === 4;
   const colour = typeof top === "string" ? rgb(top) : top;
   return {
-    shape: outline,
+    shape: isBox ? soften(outline) : outline,
+    rough: outline.length > 14 ? outline.filter((_, i) => i % 3 === 0) : outline,
+    dark: outline,
     height,
     base: 0,
     top: colour,
@@ -138,9 +155,9 @@ export const HOME_LAMPS: readonly { at: Point; z: number; name: string }[] = [
 function lamp([x, y]: Point, height: number, foot = 0.13): Solid[] {
   return group(
     [x, y],
-    solid(disc(x, y, foot, 12), 0.08, "#3a2a1c", "#2a1d12"),
-    solid(disc(x, y, 0.04, 8), height - 0.3, "#3a2a1c", "#2a1d12"),
-    solid(disc(x, y, 0.25, 18), height, "#fff1cf", "#e8c98e", { base: height - 0.3 }),
+    solid(disc(x, y, foot), 0.08, "#3a2a1c", "#2a1d12"),
+    solid(disc(x, y, 0.04), height - 0.3, "#3a2a1c", "#2a1d12"),
+    solid(disc(x, y, 0.25), height, "#fff1cf", "#e8c98e", { base: height - 0.3 }),
   );
 }
 
@@ -155,8 +172,8 @@ function plant(x: number, y: number, size = 1): Solid[] {
   return group(
     [x, y],
     solid(disc(x, y, 0.2 * size), 0.3 * size, WHITE, PLASTER),
-    solid(disc(x, y, 0.36 * size, 9), 0.72 * size, "#3c7f3f", "#214d26"),
-    solid(disc(x + 0.05, y - 0.05, 0.2 * size, 7), 0.95 * size, "#5fa552", "#2f6b34"),
+    solid(disc(x, y, 0.36 * size), 0.72 * size, "#3c7f3f", "#214d26"),
+    solid(disc(x + 0.05, y - 0.05, 0.2 * size), 0.95 * size, "#5fa552", "#2f6b34"),
   );
 }
 
@@ -173,14 +190,14 @@ const home: Solid[] = [
   solid(box(-2.66, -1.72, 1.24, 0.14), 1.8, WHITE, "#e7e2da"),
   ...group(
     [0, 0],
-    solid(disc(0, 0, 0.72, 32), 0.6, WHITE, "#d6cfc4"),
-    solid(disc(0, 0, 0.04, 8), 0.8, "#3a2a1c", "#2a1d12", { base: 0.6 }),
-    solid(disc(0, 0, 0.23, 18), 0.98, "#fff1cf", "#e8c98e", { base: 0.76 }),
+    solid(disc(0, 0, 0.72), 0.6, WHITE, "#d6cfc4"),
+    solid(disc(0, 0, 0.04), 0.8, "#3a2a1c", "#2a1d12", { base: 0.6 }),
+    solid(disc(0, 0, 0.23), 0.98, "#fff1cf", "#e8c98e", { base: 0.76 }),
   ),
   ...HOME_LAMPS.slice(1).flatMap(({ at, z }) => lamp(at, z)),
   ...[0, 1, 2, 3].map((i) => {
     const a = (i * Math.PI) / 2 + 0.78;
-    return solid(disc(1.04 * Math.cos(a), Math.sin(a), 0.23, 16), 0.38, PEACH, PEACH_DARK);
+    return solid(disc(1.04 * Math.cos(a), Math.sin(a), 0.23), 0.38, PEACH, PEACH_DARK);
   }),
   ...group(
     [2.95, -3.4],
@@ -203,12 +220,12 @@ const home: Solid[] = [
     [-1.95, 4.4],
     solid(box(-2, 4.4, 1.3, 0.56), 0.72, WHITE, PLASTER),
     solid(box(-1.86, 4.4, 0.6, 0.42), 0.75, "#2a3246", "#1b2233"),
-    solid(disc(-2, 4.4, 0.1, 12), 0.77, "#8a94ad"),
-    solid(disc(-1.72, 4.4, 0.1, 12), 0.77, "#8a94ad"),
+    solid(disc(-2, 4.4, 0.1), 0.77, "#8a94ad"),
+    solid(disc(-1.72, 4.4, 0.1), 0.77, "#8a94ad"),
   ),
   solid(box(2.66, 1.95, 1.24, 0.14), 1.8, WHITE, "#e7e2da"),
   solid(box(2.3, 4.34, 1.7, 0.6), 0.64, WHITE, PLASTER),
-  solid(disc(2.3, 3.62, 0.27, 16), 0.42, PEACH, PEACH_DARK),
+  solid(disc(2.3, 3.62, 0.27), 0.42, PEACH, PEACH_DARK),
   solid(box(3.12, 2.95, 0.28, 1.5), 1.5, WOOD, WOOD_DARK),
   ...plant(1.66, 2.6, 0.8),
 ];
@@ -226,7 +243,7 @@ export const laptopAt = (desk: number): Point => [DESKS[desk][0], DESKS[desk][1]
 
 const office: Solid[] = [
   ...DESKS.flatMap(([x, y]) => [
-    solid(disc(x, y + 0.7, 0.23, 16), 0.38, "#1b2f5e", "#122046"),
+    solid(disc(x, y + 0.7, 0.23), 0.38, "#1b2f5e", "#122046"),
     solid(box(x, y + 0.93, 0.42, 0.08), 0.7, "#24396e", "#122046"),
     solid(box(x, y, 1.3, 0.76), 0.6, WHITE, "#b9c4d8"),
   ]),
@@ -311,9 +328,9 @@ export const plotHandles = ({ plot: { top, right } }: RoomState) => ({
 function tree(x: number, y: number, size: number): Solid[] {
   return group(
     [x, y],
-    solid(disc(x, y, 0.6 * size, 13), 1.15 * size, "#2f6b34", "#214d26"),
-    solid(disc(x + 0.08 * size, y - 0.06 * size, 0.42 * size, 11), 1.5 * size, "#458c42", "#2a5c2e"),
-    solid(disc(x + 0.14 * size, y - 0.1 * size, 0.22 * size, 9), 1.75 * size, "#6aad55", "#3c7f3f"),
+    solid(disc(x, y, 0.6 * size), 1.15 * size, "#2f6b34", "#214d26"),
+    solid(disc(x + 0.08 * size, y - 0.06 * size, 0.42 * size), 1.5 * size, "#458c42", "#2a5c2e"),
+    solid(disc(x + 0.14 * size, y - 0.1 * size, 0.22 * size), 1.75 * size, "#6aad55", "#3c7f3f"),
   );
 }
 
@@ -346,10 +363,17 @@ const N_OUTLINE: Shape = [
   [-3.7, -5], [-1.25, -5], [1.3, 0.5], [1.3, -5], [3.7, -5],
   [3.7, 5], [1.25, 5], [-1.3, -0.5], [-1.3, 5], [-3.7, 5],
 ];
-const C_OUTLINE: Shape = [...arc(0, 0, 5, 0.74, TURN - 0.74, 56), ...arc(0, 0, 2.3, TURN - 0.74, 0.74, 36)];
-const U_OUTLINE: Shape = clockwise([
-  [-3.6, -5], [-1.1, -5], ...arc(0, 1.4, 1.1, Math.PI, 0, 20), [1.1, -5], [3.6, -5], ...arc(0, 1.4, 3.6, 0, Math.PI, 36),
-]);
+const cOutline = (steps: number): Shape => [
+  ...arc(0, 0, 5, 0.74, TURN - 0.74, steps),
+  ...arc(0, 0, 2.3, TURN - 0.74, 0.74, Math.round(steps * 0.6)),
+];
+const uOutline = (steps: number): Shape =>
+  clockwise([
+    [-3.6, -5], [-1.1, -5], ...arc(0, 1.4, 1.1, Math.PI, 0, Math.round(steps / 2)),
+    [1.1, -5], [3.6, -5], ...arc(0, 1.4, 3.6, 0, Math.PI, steps),
+  ]);
+const [C_OUTLINE, C_ROUGH] = [80, 50].map(cOutline);
+const [U_OUTLINE, U_ROUGH] = [52, 30].map(uOutline);
 
 const WALL = 2.6;
 
@@ -363,7 +387,7 @@ export const ROOMS: Record<RoomId, Room> = {
     night: 0.5,
     lampHeight: 8,
     view: { width: 9.4, height: 10.4, middle: [-0.5, 0], turn: 0 },
-    outline: () => C_OUTLINE,
+    outline: (_, few) => (few ? C_ROUGH : C_OUTLINE),
     furniture: [...seats(), STAGE],
     sketch: [...seats(0.9), STAGE],
     moving: ({ film }, time) => {
@@ -430,8 +454,8 @@ export const ROOMS: Record<RoomId, Room> = {
       group(
         [2.48, 0.5],
         ...(bedside
-          ? [solid(disc(...NIGHT_LAMP, 0.29, 24), 1.15, "#ffe2a0", "#ffc65c", { base: 0.8, glows: true })]
-          : [solid(disc(...NIGHT_LAMP, 0.29, 24), 1.15, "#7b87cf", "#4a57a8", { base: 0.8 })]),
+          ? [solid(disc(...NIGHT_LAMP, 0.29), 1.15, "#ffe2a0", "#ffc65c", { base: 0.8, glows: true })]
+          : [solid(disc(...NIGHT_LAMP, 0.29), 1.15, "#7b87cf", "#4a57a8", { base: 0.8 })]),
       ).map((part) => ({ ...part, order: 9 })),
     glows: ({ bedside }) => [
       { at: NIGHT_LAMP, z: 1.1, radius: 3, colour: rgb("#ffc46a"), strength: 0.75, off: !bedside },
@@ -448,7 +472,7 @@ export const ROOMS: Record<RoomId, Room> = {
     night: 0,
     lampHeight: 9,
     view: { width: 7.8, height: 10.5, middle: [0, 0], turn: 0 },
-    outline: () => U_OUTLINE,
+    outline: (_, few) => (few ? U_ROUGH : U_OUTLINE),
     furniture: [],
     glows: ({ story }) => [
       { at: trackAt(story), z: 0.6, radius: 2.6, colour: rgb("#ff8a5c"), strength: 0.6 },

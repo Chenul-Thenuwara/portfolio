@@ -9,7 +9,7 @@ import { getRoomState, usePlace } from "@/components/rooms/state";
 
 const start = getRoomState();
 const letters = projects.map(({ slug, name, kind, letter }) => {
-  const outline = ROOMS[letter].outline(start);
+  const outline = ROOMS[letter].outline(start, true);
   const xs = outline.map(([x]) => x);
   const left = Math.min(...xs);
   const shape = (

@@ -46,10 +46,14 @@ function lines(g: CanvasRenderingContext2D, colour: string, width: number, draw:
 }
 
 function rug(g: CanvasRenderingContext2D, x: number, y: number, w: number, d: number, colour: string, edge: string) {
-  g.fillStyle = edge;
-  g.fillRect(x - w / 2, y - d / 2, w, d);
-  g.fillStyle = colour;
-  g.fillRect(x - w / 2 + 0.09, y - d / 2 + 0.09, w - 0.18, d - 0.18);
+  const sheet = (fill: string, by: number, radius: number) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.roundRect(x - w / 2 + by, y - d / 2 + by, w - 2 * by, d - 2 * by, radius);
+    g.fill();
+  };
+  sheet(edge, 0, 0.18);
+  sheet(colour, 0.09, 0.1);
 }
 
 function cinema(g: CanvasRenderingContext2D) {

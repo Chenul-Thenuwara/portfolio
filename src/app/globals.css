@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-archivo), Arial, sans-serif;
+  --font-sans: var(--font-inter), Arial, sans-serif;
   --color-ink: var(--ink);
 }
 
@@ -44,6 +44,8 @@ body {
   font-family: var(--font-sans);
   font-size: 1.125rem;
   line-height: 1.5;
+  letter-spacing: -0.011em;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -52,7 +54,7 @@ h2,
 h3 {
   font-weight: 720;
   line-height: 1.08;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
@@ -660,7 +662,7 @@ html:not([data-stage], [data-flat]) .showing[data-room="L"] { translate: 0 2rem;
   width: calc(var(--size) * var(--letters));
   height: var(--size);
   margin: 0 calc(var(--size) * 0.34) calc(var(--size) * 0.34) 0;
-  font-size: calc(var(--size) * 1.32);
+  font-size: calc(var(--size) * 1.2);
   font-weight: 800;
   line-height: calc(var(--size) * 1.02);
   letter-spacing: 0;

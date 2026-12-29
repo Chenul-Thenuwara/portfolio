@@ -319,6 +319,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (slow) ratio = Math.max(Math.min(ratio, 1), ratio * 0.75);
     paint?.resize(Math.round(width * ratio), Math.round(height * ratio));
     Mesh.soft = 0.5 / ratio;
+    Mesh.blur = Math.max(Mesh.soft, 1.6);
     unit = Math.min(width / 9, (height - 2 * above) / 11);
     drawn = "";
 
@@ -703,6 +704,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       height,
       above,
       detail: Math.min(unit * ratio, 160),
+      slow,
       ground,
       night,
       lamp: light,
@@ -965,7 +967,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   root.addEventListener("pointerleave", leave);
   watcher.observe(document.body);
   document.fonts?.ready.then(() => {
-    font = getComputedStyle(root).getPropertyValue("--font-archivo") || font;
+    font = getComputedStyle(root).getPropertyValue("--font-inter") || font;
   });
   frame = requestAnimationFrame(tick);
 

@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Inter } from "next/font/google";
 import RoomsCanvas from "@/components/rooms/RoomsCanvas";
 import Footer from "@/components/ui/Footer";
 import Header from "@/components/ui/Header";
 import PictureCare from "@/components/ui/PictureCare";
 import "./globals.css";
 
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
+/** Its large letters have a shape of their own, for headings. */
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], axes: ["opsz"] });
 
 const url = "https://www.chenul-thenuwara.tech";
 const description =
@@ -48,13 +49,18 @@ const schema = {
   ],
 };
 
-/** Day or night, as the device prefers. Set before the first paint, and again when the device changes. */
-const lights = `(function(d,m){function set(){d.dataset.lights=m.matches?"off":"on"}
-set();m.addEventListener("change",set)})(document.documentElement,matchMedia("(prefers-color-scheme: dark)"))`;
+/**
+ * Day, unless the browser makes every page dark. Then even a page that asks for light gets a dark sheet of paper,
+ * so that is what this looks at. Set before the first paint, and again when the settings change.
+ */
+const lights = `(function(d){function set(){var i=d.appendChild(document.createElement("i"));
+i.style.cssText="display:none;color-scheme:light;background-color:canvas";
+var c=getComputedStyle(i).backgroundColor.match(/[\\d.]+/g);i.remove();d.dataset.lights=c&&+c[0]<128?"off":"on"}
+set();["(prefers-color-scheme: dark)","(forced-colors: active)"].forEach(function(q){matchMedia(q).addEventListener("change",set)})})(document.documentElement)`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: lights }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />

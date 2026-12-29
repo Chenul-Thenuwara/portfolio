@@ -18,6 +18,8 @@ export interface Ink {
   own?: number;
   /** Makes the shape larger by this much on all sides. */
   grow?: number;
+  /** Half of how wide its edges are. */
+  soft?: number;
   /** The triangles of a shape with dents. */
   parts?: readonly number[];
   /** The same corners on a picture. */
@@ -40,6 +42,8 @@ const packLight = (own = -1) => (own < 0 ? 0 : 255 | (byte(own * 255) << 8));
 export class Mesh {
   /** Half a pixel of the screen. Edges fade out from this much inside a shape to this much outside. */
   static soft = 0.5;
+  /** The same for shadows, which have softer edges. */
+  static blur = 0.5;
 
   floats = new Float32Array(SIZE * 4096);
   private words = new Uint32Array(this.floats.buffer);
@@ -152,7 +156,7 @@ export class Mesh {
   }
 
   /** Fills the shape in one colour, or with a colour for each of its corners. */
-  fill(colour: Rgb | readonly Rgb[], { alpha = 1, own, grow = 0, parts, on }: Ink = PLAIN) {
+  fill(colour: Rgb | readonly Rgb[], { alpha = 1, own, grow = 0, soft = Mesh.soft, parts, on }: Ink = PLAIN) {
     const { xs, ys, n } = this;
     this.n = 0;
     this.makeRoom(n * 2, n * 9);
@@ -164,8 +168,8 @@ export class Mesh {
     let area = 0;
     for (let i = 0, before = n - 1; i < n; before = i++) area += xs[before] * ys[i] - xs[i] * ys[before];
     const side = area < 0 ? -1 : 1;
-    const inner = (grow - Mesh.soft) * side;
-    const outer = (grow + Mesh.soft) * side;
+    const inner = (grow - soft) * side;
+    const outer = (grow + soft) * side;
 
     let x = xs[0];
     let y = ys[0];
@@ -225,12 +229,12 @@ export class Mesh {
   }
 
   /** From one ring to another one with the same number of corners, and from one colour to the other. */
-  blend(from: Shape, to: Shape, a: Rgb, b: Rgb) {
+  blend(from: Shape, to: Shape, a: Rgb, b: Rgb, alphas: readonly [number, number] = [1, 1]) {
     this.makeRoom(from.length * 2, from.length * 6);
     const first = this.corners;
     from.forEach(([x, y], i) => {
-      this.corner(x, y, pack(a, 1), 0);
-      this.corner(to[i][0], to[i][1], pack(b, 1), 0);
+      this.corner(x, y, pack(a, alphas[0]), 0);
+      this.corner(to[i][0], to[i][1], pack(b, alphas[1]), 0);
     });
     this.strip(first, first + 1, from.length, 2);
   }
