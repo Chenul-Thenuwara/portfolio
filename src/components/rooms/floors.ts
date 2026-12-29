@@ -1,6 +1,20 @@
 import { TURN } from "./geometry";
 import { perches, STORY_DOTS, trackAt, type RoomId } from "./letters";
-import type { RoomState } from "./state";
+import type { Box } from "./paint";
+import { yearAt, type RoomState } from "./state";
+
+/** The part of each room that gets painted: as far as its walls can go. */
+export const FLOORS: Record<RoomId, Box> = {
+  C: [-5.1, -5.1, 5.1, 5.1],
+  H: [-3.7, -5.1, 3.7, 5.1],
+  E: [-3.4, -5.1, 3.4, 5.1],
+  N: [-3.8, -5.1, 3.8, 5.1],
+  U: [-3.7, -5.1, 3.7, 5.1],
+  L: [-3.1, -5.7, 4.1, 5.1],
+};
+
+/** The year for the ball. It is painted in the gap of the U, where no floor is. */
+export const YEAR = { box: [-1, -2.2, 1, -1.4] as Box, size: 0.53 };
 
 /**
  * What lies flat on each floor. The canvas is already moved and scaled, so
@@ -17,7 +31,7 @@ export function paintFloor(g: CanvasRenderingContext2D, room: RoomId, state: Roo
     case "N":
       return bedroom(g, font);
     case "U":
-      return track(g, state);
+      return track(g, state, font);
     case "L":
       return plot(g, state, font);
   }
@@ -107,7 +121,7 @@ function bedroom(g: CanvasRenderingContext2D, font: string) {
   g.restore();
 }
 
-function track(g: CanvasRenderingContext2D, { story }: RoomState) {
+function track(g: CanvasRenderingContext2D, { story }: RoomState, font: string) {
   g.lineCap = "round";
   lines(g, "rgba(255,246,216,.55)", 1.02, () => {
     for (let i = 0; i <= 60; i++) g.lineTo(...trackAt(i / 60));
@@ -120,6 +134,9 @@ function track(g: CanvasRenderingContext2D, { story }: RoomState) {
     g.arc(...trackAt(at), 0.25, 0, TURN);
     g.fill();
   }
+  const [left, top, right, bottom] = YEAR.box;
+  g.fillStyle = "#ffffff";
+  text(g, String(yearAt(story)), (left + right) / 2, (top + bottom) / 2, YEAR.size, font);
 }
 
 function plot(g: CanvasRenderingContext2D, state: RoomState, font: string) {
@@ -134,7 +151,7 @@ function plot(g: CanvasRenderingContext2D, state: RoomState, font: string) {
 }
 
 /** Canvas text is unreliable below 10 px, so it is set large and scaled down. */
-export function text(g: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, font: string) {
+function text(g: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, font: string) {
   g.save();
   g.translate(x, y);
   g.scale(size / 100, size / 100);

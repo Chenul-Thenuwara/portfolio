@@ -1,8 +1,8 @@
 import { layoutWord } from "./alphabet";
 import { contrast, css, luminance, mix, rgb, under, type Rgb } from "./colour";
 import { Crowd, type Area } from "./crowd";
-import { drawScene, Lens, wallsOf, type Block, type PlacedRoom, type Sheets } from "./engine";
-import { clamp, distance, lerp, roundedBox, smooth, type Point, type Shape } from "./geometry";
+import { drawScene, Lens, wallsOf, type Block, type PlacedRoom } from "./engine";
+import { clamp, distance, lerp, roundedBox, smooth, triangles, type Point, type Shape } from "./geometry";
 import {
   BALL,
   filmLight,
@@ -19,6 +19,7 @@ import {
   trackAt,
   type RoomId,
 } from "./letters";
+import { Mesh, openPaintbox, type Painter } from "./paint";
 import { getRoomState, setPlace, type RoomState } from "./state";
 
 /**
@@ -157,12 +158,15 @@ function opener(room: RoomId, state: RoomState): { at: Point; w: number; h: numb
 }
 
 export function startStage(canvas: HTMLCanvasElement): Stage {
-  const sheets = makeSheets(canvas);
-  if (!sheets) return { refresh() {}, stop() {} };
-
   const root = document.documentElement;
+  const paintbox = openPaintbox(canvas);
+  if (!paintbox) {
+    root.dataset.flat = "";
+    return { refresh() {}, stop() {} };
+  }
+
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const font = getComputedStyle(root).getPropertyValue("--font-archivo") || "sans-serif";
+  let font = "sans-serif";
 
   let width = 0;
   let height = 0;
@@ -173,7 +177,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let stale = true;
 
   let shots: Shot[] = [];
-  let words: { element: HTMLElement; pieces: Shape[]; shot: Shot | undefined }[] = [];
+  let words: { element: HTMLElement; pieces: Shape[]; parts: number[][]; shot: Shot | undefined }[] = [];
   let pictures: Picture[] = [];
   /** Keeps itself up to date: some controls come and go with what the visitor does. */
   const spots = document.getElementsByClassName("spot") as HTMLCollectionOf<HTMLElement>;
@@ -201,7 +205,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let lastLight = 0;
   let walk = 0;
   /** This device can't keep up, so there is less to draw. */
-  let slow = false;
+  let slow = paintbox.slow;
   let pace = 0;
   let dark = root.dataset.lights === "off" ? 1 : 0;
   const lifts = ROOM_IDS.map(() => 0);
@@ -209,6 +213,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   let frame = 0;
   let last = 0;
   let time = 0;
+  let paint: Painter | null = null;
   let drawn = "";
   let drawnState: RoomState | null = null;
   let version = 0;
@@ -228,12 +233,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     barHeight = document.querySelector<HTMLElement>(".site-header")?.offsetHeight ?? 64;
     ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5e6 / Math.max(1, width * height)));
     if (slow) ratio = Math.max(Math.min(ratio, 1), ratio * 0.75);
-    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
-    for (const sheet of [canvas, sheets!.ground.canvas, sheets!.shadows.canvas, sheets!.rooms.canvas]) {
-      if (sheet.width !== w) sheet.width = w;
-      if (sheet.height !== h) sheet.height = h;
-    }
-    sheets!.still = "";
+    paint?.resize(Math.round(width * ratio), Math.round(height * ratio));
+    Mesh.soft = 0.5 / ratio;
     unit = Math.min(width / 9, height / 11);
     drawn = "";
 
@@ -276,11 +277,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     });
     const shotOf = (element: Element) => shots.find(({ texts }) => texts.some((text) => text.contains(element)));
 
-    words = all("[data-word]").map((element) => ({
-      element,
-      pieces: layoutWord(element.dataset.word ?? "").pieces,
-      shot: shotOf(element),
-    }));
+    words = all("[data-word]").map((element) => {
+      const { pieces } = layoutWord(element.dataset.word ?? "");
+      return { element, pieces, parts: pieces.map(triangles), shot: shotOf(element) };
+    });
     pictures = all("[data-slab]").map((slot) => ({
       slot,
       face: (slot.firstElementChild as HTMLElement) ?? slot,
@@ -503,8 +503,19 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const dt = Math.min(0.05, (now - last) / 1000);
     checkPace(now - last);
     last = now;
-    // A picture covers the whole screen, or the page is being printed.
-    if (document.querySelector("dialog[open]") || !canvas.clientWidth) return;
+    if (paintbox!.isBroken()) {
+      cancelAnimationFrame(frame);
+      root.dataset.flat = "";
+      return;
+    }
+    const ready = paintbox!.painter();
+    if (ready !== paint) {
+      paint = ready;
+      stale = true;
+      if (!paint) delete root.dataset.stage;
+    }
+    // Nothing to draw with yet, a picture covers the whole screen, or the page is being printed.
+    if (!paint || document.querySelector("dialog[open]") || !canvas.clientWidth) return;
     if (stale || canvas.clientWidth !== width || canvas.clientHeight !== height || window.innerHeight !== screen) measure();
 
     const position = window.scrollY;
@@ -589,6 +600,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       helpdesk,
       version,
       new Date().getMinutes(),
+      ratio,
+      font,
     ].join();
     const picture = [
       still,
@@ -599,11 +612,12 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     drawn = picture;
 
     const { up, lit } = look;
-    drawScene(sheets!, {
+    const done = drawScene(paint, {
       still,
       width,
       height,
-      ratio,
+      above: 0,
+      detail: Math.min(unit * ratio, 160),
       ground,
       night,
       lamp: light,
@@ -627,6 +641,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       time,
       font,
     });
+    if (!done) drawn = "";
     root.dataset.stage = "ready";
   }
 
@@ -643,7 +658,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   function standingBlocks(state: RoomState, strength: number): Block[] {
     const blocks: Block[] = [];
-    for (const { element, pieces, shot } of words) {
+    for (const { element, pieces, parts, shot } of words) {
       const own = strength * (shot?.shown ?? 1);
       const box = element.getBoundingClientRect();
       if (own < 0.01) continue;
@@ -652,6 +667,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       blocks.push({
         strength: own,
         height: box.height * 0.5 * own,
+        parts,
         shapes: pieces.map((piece) => piece.map(([x, y]): Point => [box.left + x * size, box.top + y * size])),
       });
     }
@@ -852,7 +868,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   root.addEventListener("pointerleave", leave);
   watcher.observe(document.body);
   document.fonts?.ready.then(() => {
-    drawn = "";
+    font = getComputedStyle(root).getPropertyValue("--font-archivo") || font;
   });
   frame = requestAnimationFrame(tick);
 
@@ -863,6 +879,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     },
     stop() {
       cancelAnimationFrame(frame);
+      paintbox.close();
       window.clearTimeout(release);
       watcher.disconnect();
       sight.disconnect();
@@ -879,12 +896,6 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       delete root.dataset.flying;
     },
   };
-}
-
-function makeSheets(canvas: HTMLCanvasElement): Sheets | null {
-  const page = canvas.getContext("2d", { alpha: false });
-  const [ground, shadows, rooms] = [false, false, true].map((alpha) => document.createElement("canvas").getContext("2d", { alpha }));
-  return page && ground && shadows && rooms && { page, ground, shadows, rooms, still: "" };
 }
 
 /** No room shows and the ground stays the same, so there is nothing to fly over. */

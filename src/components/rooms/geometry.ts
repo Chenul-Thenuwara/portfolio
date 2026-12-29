@@ -2,7 +2,7 @@
 export type Point = readonly [x: number, y: number];
 export type Shape = readonly Point[];
 
-const { cos, sin, hypot, PI } = Math;
+const { cos, sin, sqrt, PI } = Math;
 
 export const TURN = 2 * PI;
 
@@ -56,10 +56,11 @@ export function roundedBox(x: number, y: number, w: number, d: number, radius: n
 
 export function area(shape: Shape): number {
   let sum = 0;
-  shape.forEach(([x, y], i) => {
-    const [nx, ny] = shape[(i + 1) % shape.length];
-    sum += x * ny - nx * y;
-  });
+  let a = shape[shape.length - 1];
+  for (const b of shape) {
+    sum += a[0] * b[1] - b[0] * a[1];
+    a = b;
+  }
   return sum / 2;
 }
 
@@ -71,7 +72,7 @@ export function clockwise(shape: Shape): Shape {
 export function normal(a: Point, b: Point): Point {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
-  const length = hypot(dx, dy) || 1;
+  const length = sqrt(dx * dx + dy * dy) || 1;
   return [dy / length, -dx / length];
 }
 
@@ -99,13 +100,38 @@ export function ribbon(line: Shape, width: number): Point[] {
   return [...left, ...right];
 }
 
-/** True when a clockwise shape has a corner that points inwards. */
-export function isDented(shape: Shape): boolean {
-  return shape.some((a, i) => {
-    const b = shape[(i + 1) % shape.length];
-    const c = shape[(i + 2) % shape.length];
-    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-6;
-  });
+/** Above zero when the way from a over b to c turns right. */
+const bend = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+
+/** The triangles that make up a clockwise shape, with or without dents, as three corner numbers each. */
+export function triangles(shape: Shape): number[] {
+  const left = shape.map((_, i) => i);
+  const found: number[] = [];
+  let i = 0;
+  let missed = 0;
+  // Cuts off one corner after the other, as long as no other corner is inside the piece.
+  while (left.length > 3 && missed < left.length) {
+    const next = (i + 1) % left.length;
+    const three = [left[i % left.length], left[next], left[(i + 2) % left.length]];
+    const [a, b, c] = three.map((corner) => shape[corner]);
+    const flat = Math.abs(bend(a, b, c)) < 1e-9;
+    const free =
+      bend(a, b, c) > 0 &&
+      !left.some((n) => {
+        const p = shape[n];
+        return !three.includes(n) && bend(a, b, p) >= 0 && bend(b, c, p) >= 0 && bend(c, a, p) >= 0;
+      });
+    if (flat || free) {
+      if (!flat) found.push(...three);
+      left.splice(next, 1);
+      missed = 0;
+      i %= left.length;
+    } else {
+      missed++;
+      i = next;
+    }
+  }
+  return [...found, ...left.slice(0, 3)];
 }
 
 export function contains(shape: Shape, [x, y]: Point): boolean {
@@ -142,7 +168,12 @@ export function centre(shape: Shape): Point {
   return [x / shape.length, y / shape.length];
 }
 
-export const distance = (a: Point, b: Point) => hypot(a[0] - b[0], a[1] - b[1]);
+export function distance(a: Point, b: Point): number {
+  const x = a[0] - b[0];
+  const y = a[1] - b[1];
+  return sqrt(x * x + y * y);
+}
+
 export const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 

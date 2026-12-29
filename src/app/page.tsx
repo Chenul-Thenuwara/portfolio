@@ -53,9 +53,7 @@ function Hero() {
         </p>
       </div>
       <div className="name-frame" data-frame>
-        <noscript>
-          <Image className="name-still" src={rooms} alt="The name Chenul built as six rooms, seen from above" />
-        </noscript>
+        <Image className="name-still" src={rooms} alt="The name Chenul built as six rooms, seen from above" />
       </div>
       <nav className="letter-links" aria-label="Projects in the name">
         {projects.map(({ slug, name, letter }) => (

@@ -5,6 +5,13 @@
   --color-ink: var(--ink);
 }
 
+/* Nothing can draw the rooms: on paper, without JavaScript, or in a browser that can't use the graphics card. */
+@custom-variant flat {
+  @media print { @slot; }
+  @media (scripting: none) { @slot; }
+  html[data-flat] { @slot; }
+}
+
 :root {
   --dark-ink: #1b2233;
   --light-ink: #f3f5fc;
@@ -127,6 +134,9 @@ html:not([data-stage]) :is(.room, .on-ground) { background: var(--ground); }
 html:not([data-stage]) .showing { background: var(--floor); }
 html:not([data-stage]) .showing[data-room="L"] { background: #84b55c; }
 html:not([data-stage]) .evening { background: #1d2450; }
+html[data-lights="off"]:not([data-stage]) :is(.room, .on-ground) { background: color-mix(in srgb, var(--ground) 22%, #10142c); }
+html[data-lights="off"]:not([data-stage]) .showing[data-room] { background: color-mix(in srgb, var(--floor) 22%, #10142c); }
+html[data-lights="off"] .name-still { filter: brightness(0.6); }
 
 .skip {
   position: fixed;
@@ -188,12 +198,12 @@ html[data-covered] .site-header::before { opacity: 0.94; }
 html[data-bar="dark"] :is(.site-header, .site-footer) { color: var(--dark-ink); }
 html[data-bar="light"] :is(.site-header, .site-footer) { color: var(--light-ink); }
 
-/* The menu already fits the two dark pages before the rooms are drawn. Without JavaScript it gets a band instead. */
+/* The menu already fits the two dark pages before the rooms are drawn. Where they never are, it gets a band instead. */
 @media (scripting: enabled) {
-  html:not([data-stage]):has(.on-ground:is([data-room="C"], [data-room="N"])) .site-header { color: var(--light-ink); }
+  html:not([data-stage], [data-flat]):has(.on-ground:is([data-room="C"], [data-room="N"])) .site-header { color: var(--light-ink); }
 }
 
-@media (scripting: none) {
+@variant flat {
   .site-header { background: var(--day); }
 }
 
@@ -844,9 +854,11 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   ::after { transition: none !important; }
 }
 
-/* On paper and without JavaScript there are no rooms, so their empty space goes too. */
+/* Where nothing draws the rooms, their empty space goes too. */
 
-@media print, (scripting: none) {
+.name-still { display: none; }
+
+@variant flat {
   .room-side, .room-hint, .room-answer, .hero-hint { display: none; }
   .room, .room[data-place] { height: auto; }
   .room-pin, .room[data-place="start"] .room-pin { position: static; height: auto; min-height: 0; padding-block: 6rem 3rem; }
@@ -854,6 +866,7 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   .evening .hero { position: static; min-height: 0; padding-block: 5rem; }
 
   .name-still {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: contain;
