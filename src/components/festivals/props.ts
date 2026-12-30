@@ -5,14 +5,6 @@ import { group, solid } from "../rooms/letters";
 
 const o: Point = [0, 0];
 
-export const pumpkin = (size = 1) =>
-  group(
-    o,
-    solid(disc(0, 0, 0.42 * size), 0.34 * size, "#d9661a", "#a8450c"),
-    solid(disc(0, 0, 0.32 * size), 0.44 * size, "#f0822a", "#c95a14"),
-    solid(box(0.02, 0, 0.1 * size, 0.1 * size), 0.6 * size, "#5d7a35", "#3e5522"),
-  );
-
 /** An egg that lies on its side, with a band around it. */
 export const egg = (colour: string, band: string) => {
   const part = (from: number, to: number, size: number) => {

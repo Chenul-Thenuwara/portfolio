@@ -253,7 +253,7 @@ export const THEMES: Record<FestivalId, Theme> = {
     burst: { motifs: ["spark", "round"], colours: c("#ffd76a", "#cfe0ff", "#ffffff") },
   },
   christmas: {
-    ground: rgb("#b3c5da"),
+    ground: rgb("#c1d1e3"),
     coats: c("#c8202f", "#2f6b4a", "#f3f4f7", "#8f1f2c", "#3d5a8a", "#c9a467"),
     hats: ["santa", "santa", "bobble", "none"],
     held: ["gift"],
