@@ -1,5 +1,8 @@
-/** How hard the page is pulled to where the wheel wants it. Higher is quicker, lower is softer. */
-const PULL = 14;
+/**
+ * How hard the page is pulled to where the wheel wants it. Higher is quicker, lower is softer. This is low enough for the
+ * steps of a wheel that turns slowly to melt into one movement.
+ */
+const PULL = 9;
 /** A touchpad sends some steps that look like those of a wheel. This long after its last small step they are still its own, in ms. */
 const TOUCHPAD = 400;
 

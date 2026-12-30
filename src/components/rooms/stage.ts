@@ -1080,7 +1080,8 @@ function between(a: Look, b: Look, t: number): Look {
 /** In a flight the camera pulls back and the whole name comes up out of the ground. */
 function blend(a: Look, b: Look, t: number, flight: number): Look {
   const look = between(a, b, smooth(t));
-  const bump = Math.sin(Math.PI * clamp(t)) * flight;
+  // Up and down again, with a soft start and a soft landing.
+  const bump = Math.sin(Math.PI * smooth(t)) * flight;
   // The colours are there a little earlier, before the text comes.
   const colour = smooth(t * 1.25);
   return {
