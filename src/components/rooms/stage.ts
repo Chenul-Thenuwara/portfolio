@@ -252,6 +252,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   const seen = new Set<Element>();
   const sight = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) seen[isIntersecting ? "add" : "delete"](target);
+    // People keep out of the text. When nothing moves, that needs a new picture.
+    if (calm.matches) drawn = "";
   });
 
   /*

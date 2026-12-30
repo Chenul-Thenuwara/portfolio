@@ -13,8 +13,9 @@ export default function FestivalHint() {
   if (!hint) {
     return (
       <>
-        <span className="with-mouse">Your mouse is the lamp, and people follow it.</span>
-        <span className="with-touch">Your finger is the lamp, and people follow it.</span>
+        <span className="with-mouse">Your mouse is the lamp</span>
+        <span className="with-touch">Your finger is the lamp</span>
+        <span className="moves">, and people follow it</span>.
       </>
     );
   }
