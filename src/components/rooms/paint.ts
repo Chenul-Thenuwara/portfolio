@@ -1,6 +1,7 @@
 import type { Rgb } from "./colour";
 import type { Lens } from "./engine";
 import type { Point, Shape } from "./geometry";
+import { CORNER_SIZE, RECORD_SIZE, RECORDS_IN_ROW, type Model, type Queue, type Stock } from "./solids";
 
 /**
  * Draws with the graphics card. The whole picture is a list of triangles in page pixels,
@@ -27,6 +28,8 @@ export interface Ink {
 }
 
 const PLAIN: Ink = {};
+/** Sides and tops get a little larger than they are, or the ground would shine through where two of them meet. */
+export const SNUG = 0.4;
 
 /** A piece of a mesh that is drawn at once. */
 export type Part = readonly [mesh: Mesh, from: number, to: number];
@@ -44,6 +47,8 @@ export class Mesh {
   static soft = 0.5;
   /** The same for shadows, which have softer edges. */
   static blur = 0.5;
+  /** The part of the page that shows. What is outside of it is left out. */
+  static view: Box = [-Infinity, -Infinity, Infinity, Infinity];
 
   floats = new Float32Array(SIZE * 4096);
   private words = new Uint32Array(this.floats.buffer);
@@ -159,18 +164,34 @@ export class Mesh {
   fill(colour: Rgb | readonly Rgb[], { alpha = 1, own, grow = 0, soft = Mesh.soft, parts, on }: Ink = PLAIN) {
     const { xs, ys, n } = this;
     this.n = 0;
+
+    let area = 0;
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0, before = n - 1; i < n; before = i++) {
+      const x = xs[i];
+      const y = ys[i];
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+      area += xs[before] * y - x * ys[before];
+    }
+    const { view } = Mesh;
+    const edge = grow + soft;
+    if (right + edge < view[0] || left - edge > view[2] || bottom + edge < view[1] || top - edge > view[3]) return;
+
     this.makeRoom(n * 2, n * 9);
+    // Most of a picture goes through here, so this writes to the memory without any detours.
+    const { floats, words, order } = this;
     const first = this.corners;
     const light = packLight(own);
     const single = typeof colour[0] === "number";
     let ink = single ? pack(colour as Rgb, alpha) : 0;
-
-    let area = 0;
-    for (let i = 0, before = n - 1; i < n; before = i++) area += xs[before] * ys[i] - xs[i] * ys[before];
     const side = area < 0 ? -1 : 1;
     const inner = (grow - soft) * side;
-    const outer = (grow + soft) * side;
+    const outer = edge * side;
 
+    let to = first * SIZE;
     let x = xs[0];
     let y = ys[0];
     let dx = x - xs[n - 1];
@@ -192,15 +213,40 @@ export class Mesh {
       if (!single) ink = pack(colour[i] as Rgb, alpha);
       const u = on ? on[i][0] : 0;
       const v = on ? on[i][1] : 0;
-      this.corner(x + ox * inner, y + oy * inner, ink, light, u, v);
-      this.corner(x + ox * outer, y + oy * outer, ink & 0xffffff, light, u, v);
+      floats[to] = x + ox * inner;
+      floats[to + 1] = y + oy * inner;
+      floats[to + 2] = u;
+      floats[to + 3] = v;
+      words[to + 4] = ink;
+      words[to + 5] = light;
+      floats[to + 6] = x + ox * outer;
+      floats[to + 7] = y + oy * outer;
+      floats[to + 8] = u;
+      floats[to + 9] = v;
+      words[to + 10] = ink & 0xffffff;
+      words[to + 11] = light;
+      to += 2 * SIZE;
       x = xs[next];
       y = ys[next];
       bx = ax;
       by = ay;
     }
+    this.corners += n * 2;
+
     this.inside(first, 2, n, parts);
-    this.strip(first, first + 1, n, 2);
+    let at = this.length;
+    for (let i = 0; i < n; i++) {
+      const a = first + i * 2;
+      const b = i + 1 === n ? first : a + 2;
+      order[at] = a;
+      order[at + 1] = b;
+      order[at + 2] = b + 1;
+      order[at + 3] = a;
+      order[at + 4] = b + 1;
+      order[at + 5] = a + 1;
+      at += 6;
+    }
+    this.length = at;
   }
 
   /** A whole shape at once. */
@@ -241,6 +287,8 @@ export class Mesh {
 
   /** The part of a pool of light that falls into a shape. */
   glow(shape: Shape, [x, y]: Point, radius: number, colour: Rgb, strength: number, parts?: readonly number[]) {
+    const { view } = Mesh;
+    if (x + radius < view[0] || x - radius > view[2] || y + radius < view[1] || y - radius > view[3]) return;
     this.makeRoom(shape.length, shape.length * 3);
     const first = this.corners;
     const ink = pack(colour, strength);
@@ -304,6 +352,26 @@ interface FloorInk {
   filmStrength: number;
 }
 
+/** The shadows of the things in one model. Those of rooms are part of the walls, those of people lie on the floors too. */
+export interface Shadows {
+  model: Model;
+  range: readonly [from: number, to: number];
+  isPeople: boolean;
+}
+
+/** Everything that stands, and how the camera sees it. */
+export interface Solids {
+  stock: Stock;
+  queue: Queue;
+  /** Where each room is, and the cosine and the sine of its turn. */
+  places: Float32Array;
+  shadows: Shadows[];
+  camera: Lens;
+  /** The lamp above the plan. */
+  lamp: Point;
+  lampHeight: number;
+}
+
 const HEAD = `#version 300 es
 precision highp float;
 layout(std140) uniform Scene {
@@ -331,6 +399,122 @@ void main() {
   tint = ink;
   lit = light;
   gl_Position = vec4(at.x / view.x * 2. - 1., 1. - (at.y + view.z) / view.y * 2., 0., 1.);
+}`;
+
+/** What stands is stored on its plan. This is where the camera looks at it, and where the lamp shines on it. */
+const UPRIGHT = `${HEAD}
+layout(location = 0) in vec2 here;
+layout(location = 1) in vec2 there;
+layout(location = 2) in vec2 facing;
+layout(location = 3) in vec4 part;
+uniform highp sampler2D things;
+uniform vec4 places[7];
+/** The point below the camera, and where it is on the screen. */
+uniform vec4 camera;
+/** How far away things look, the height of the camera, half of a soft edge, and how much larger everything gets. */
+uniform vec4 zoom;
+/** The lamp above the plan, and its height. */
+uniform vec4 beam;
+/** The colour of a shadow. Without one, this is the thing itself. */
+uniform vec4 fall;
+out vec2 place;
+out vec2 spot;
+out vec4 tint;
+out vec2 lit;
+
+vec2 seen(vec2 at, float z) {
+  return camera.zw + (at - camera.xy) * (zoom.x / (zoom.y - z));
+}
+
+vec2 thrown(vec2 at, float z) {
+  return at + (at - beam.xy) * (z / (beam.z - z));
+}
+
+/** On the lit side of a wall its shadow starts a little away from it, or the soft edge would show in front of the wall. */
+vec2 start(vec2 foot, vec2 tip, vec2 outwards) {
+  vec2 way = tip - foot;
+  float side = dot(normalize(beam.xy - foot), outwards);
+  float hair = 2. * zoom.z * zoom.y / zoom.x;
+  return side > 0. ? foot + way * min(1., hair / max(.2, side) / max(length(way), 1e-5)) : foot;
+}
+
+float looks(vec2 at, vec2 way) {
+  vec2 d = beam.xy - at;
+  return max(0., dot(way, d) / max(length(d), 1e-5));
+}
+
+vec2 outwards(vec2 from, vec2 to) {
+  vec2 d = to - from;
+  return vec2(d.y, -d.x) / max(length(d), 1e-6);
+}
+
+/** The light of the lamp at a place on the screen. */
+vec3 light(vec2 at) {
+  float d = min(distance(at, lamp.xy) / lamp.z, 1.);
+  return d < .36 ? mix(near.rgb, middle.rgb, d / .36) : mix(middle.rgb, far.rgb, (d - .36) / .64);
+}
+
+void main() {
+  int id = int(part.w);
+  ivec2 cell = ivec2((id % ${RECORDS_IN_ROW}) * 3, id / ${RECORDS_IN_ROW});
+  vec4 bright = texelFetch(things, cell, 0);
+  vec4 dark = texelFetch(things, cell + ivec2(1, 0), 0);
+  /** Its lowest and its highest point, its room, and for walls how much of the light is their own. */
+  vec4 thing = texelFetch(things, cell + ivec2(2, 0), 0);
+  vec4 room = places[int(thing.z)];
+  mat2 turn = mat2(room.z, room.w, -room.w, room.z);
+  vec2 at = room.xy + turn * here;
+  bool isShadow = fall.a > 0.;
+  float grow = zoom.w + (part.y > .5 ? zoom.z : -zoom.z);
+  vec2 corner;
+  vec3 colour = bright.rgb;
+
+  if (part.x > 3.5) {
+    corner = seen(at, thing.y) + turn * there * grow;
+  } else {
+    int i = int(part.x);
+    bool isEnd = i == 1 || i == 2;
+    vec2 other = room.xy + turn * there;
+    vec2 a = isEnd ? other : at;
+    vec2 b = isEnd ? at : other;
+    vec2 four[4];
+    if (isShadow) {
+      vec2 ta = thrown(a, thing.y);
+      vec2 tb = thrown(b, thing.y);
+      vec2 side = outwards(a, b);
+      bool isWall = thing.w >= 0.;
+      four[0] = seen(isWall ? start(a, ta, side) : a, 0.);
+      four[1] = seen(isWall ? start(b, tb, side) : b, 0.);
+      four[2] = seen(tb, 0.);
+      four[3] = seen(ta, 0.);
+    } else {
+      four[0] = seen(a, thing.x);
+      four[1] = seen(b, thing.x);
+      four[2] = seen(b, thing.y);
+      four[3] = seen(a, thing.y);
+    }
+    vec2 before = outwards(four[(i + 3) % 4], four[i]);
+    vec2 after = outwards(four[i], four[(i + 1) % 4]);
+    vec2 p = four[2] - four[0];
+    vec2 q = four[3] - four[1];
+    float side = isShadow ? (p.x * q.y - p.y * q.x < 0. ? -1. : 1.) : part.z;
+    corner = four[i] + (before + after) / max(.5, 1. + dot(before, after)) * side * grow;
+    // Almost nothing of a low side shows. What does is one line around the top, without any corners of its own.
+    if (!isShadow && thing.w < 0. && distance(four[0], four[3]) < 1.2) corner = four[i] + (i < 2 ? turn * facing * grow : vec2(0.));
+
+    float faces = looks(at, turn * facing);
+    if (thing.w < 0.) {
+      colour = mix(dark.rgb, bright.rgb, .55 * faces);
+    } else {
+      float t = min(faces * 1.45, 1.);
+      colour = mix(dark.rgb, bright.rgb, t * t * (3. - 2. * t)) * mix(light(seen(at, 0.)), vec3(1., .95, .86), thing.w);
+    }
+  }
+  place = corner;
+  spot = vec2(0.);
+  lit = vec2(0.);
+  tint = vec4(isShadow ? fall.rgb : colour, part.y > .5 ? 0. : 1.);
+  gl_Position = vec4(corner.x / view.x * 2. - 1., 1. - (corner.y + view.z) / view.y * 2., 0., 1.);
 }`;
 
 const PIXELS = `${HEAD}
@@ -398,11 +582,11 @@ void main() {
   colour = vec4(mix(vec3(1.), shade.rgb, shadow().b), 1.);
 }`;
 
-const UNIFORMS = ["frame", "film", "how"] as const;
+const UNIFORMS = ["frame", "film", "how", "places", "camera", "zoom", "beam", "fall"] as const;
 
 interface Program {
   program: WebGLProgram;
-  at: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
+  at: Partial<Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>>;
 }
 
 export type Painter = ReturnType<typeof makePainter>;
@@ -444,23 +628,30 @@ function makePainter(gl: WebGL2RenderingContext) {
   const { canvas } = gl;
   const compiled = gl.getExtension("KHR_parallel_shader_compile");
 
-  const programs = [SHAPES, GROUND, GLOW, LABEL, VEIL].map((pixels): Program => {
+  const sources = [[CORNERS, SHAPES], [CORNERS, GROUND], [CORNERS, GLOW], [CORNERS, LABEL], [CORNERS, VEIL], [UPRIGHT, SHAPES]];
+  const programs = sources.map(([corners, pixels]): Program => {
     const program = gl.createProgram();
-    for (const [kind, source] of [[gl.VERTEX_SHADER, CORNERS], [gl.FRAGMENT_SHADER, pixels]] as const) {
+    for (const [kind, source] of [[gl.VERTEX_SHADER, corners], [gl.FRAGMENT_SHADER, pixels]] as const) {
       const shader = gl.createShader(kind)!;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    return { program, at: { frame: null, film: null, how: null } };
+    return { program, at: {} };
   });
-  const [shapes, ground, glow, label, veil] = programs;
+  const [shapes, ground, glow, label, veil, upright] = programs;
   let state: "waiting" | "ready" | "broken" = "waiting";
 
   const light = gl.createBuffer();
   const numbers = new Float32Array(24);
   const meshes = new WeakMap<Mesh, { corners: WebGLVertexArrayObject; buffers: WebGLBuffer[]; version: number }>();
+
+  /** What stands: its corners, everything in the order it was made, and what shows in the order it is painted. */
+  const store = { corners: gl.createBuffer(), all: gl.createBuffer(), queue: gl.createBuffer(), byModel: gl.createVertexArray(), inOrder: gl.createVertexArray() };
+  const records = gl.createTexture();
+  let room = { corners: 0, order: 0, rows: 0 };
+  let sentVersion = -1;
 
   const shadowMap = gl.createTexture();
   const shadowSheet = gl.createFramebuffer();
@@ -484,6 +675,7 @@ function makePainter(gl: WebGL2RenderingContext) {
       gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, "Scene"), 0);
       gl.uniform1i(gl.getUniformLocation(program, "shadows"), 0);
       gl.uniform1i(gl.getUniformLocation(program, "picture"), 1);
+      gl.uniform1i(gl.getUniformLocation(program, "things"), 2);
       for (const name of UNIFORMS) at[name] = gl.getUniformLocation(program, name);
     }
     gl.enable(gl.BLEND);
@@ -542,12 +734,59 @@ function makePainter(gl: WebGL2RenderingContext) {
     gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
   }
 
+  /** Sends what is new about the things that stand, and how they look in this picture. */
+  function place({ stock, queue, places, camera, lamp, lampHeight }: Solids) {
+    const { corners, order, records: count } = stock.length;
+    if (sentVersion !== stock.version) {
+      const isKnown = sentVersion === stock.sent && corners <= room.corners && order <= room.order;
+      const from = isKnown && stock.sent >= 0 ? stock.changed : { corner: 0, index: 0 };
+      gl.bindVertexArray(store.byModel);
+      gl.bindBuffer(gl.ARRAY_BUFFER, store.corners);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, store.all);
+      if (corners > room.corners || order > room.order) {
+        room = { ...room, corners: Math.ceil(corners * 1.25), order: Math.ceil(order * 1.25) };
+        gl.bufferData(gl.ARRAY_BUFFER, room.corners * CORNER_SIZE * 4, gl.DYNAMIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, room.order * 4, gl.DYNAMIC_DRAW);
+        for (const [list, elements] of [[store.byModel, store.all], [store.inOrder, store.queue]]) {
+          gl.bindVertexArray(list);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
+          for (const [slot, size, start] of [[0, 2, 0], [1, 2, 8], [2, 2, 16], [3, 4, 24]]) {
+            gl.enableVertexAttribArray(slot);
+            gl.vertexAttribPointer(slot, size, gl.FLOAT, false, CORNER_SIZE * 4, start);
+          }
+        }
+        gl.bindVertexArray(store.byModel);
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER, from.corner * CORNER_SIZE * 4, stock.corners, from.corner * CORNER_SIZE, (corners - from.corner) * CORNER_SIZE);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, from.index * 4, stock.order, from.index, order - from.index);
+      sentVersion = stock.sent = stock.version;
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, records);
+    const rows = Math.ceil(count / RECORDS_IN_ROW);
+    const wide = (RECORDS_IN_ROW * RECORD_SIZE) / 4;
+    if (rows > room.rows) {
+      room.rows = rows + 4;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, wide, room.rows, 0, gl.RGBA, gl.FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, rows, gl.RGBA, gl.FLOAT, stock.records);
+    gl.bindVertexArray(store.inOrder);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, queue.order, gl.DYNAMIC_DRAW, 0, queue.length);
+    gl.useProgram(upright.program);
+    gl.uniform4fv(upright.at.places!, places);
+    gl.uniform4f(upright.at.camera!, camera.x, camera.y, camera.cx, camera.cy);
+    gl.uniform4f(upright.at.beam!, lamp[0], lamp[1], lampHeight, 0);
+  }
+
   const cover = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   function show({ texture, box: [left, top, right, bottom] }: FloorPicture, { at }: Program) {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.uniform4f(at.frame, left, top, right - left, bottom - top);
+    gl.uniform4f(at.frame!, left, top, right - left, bottom - top);
   }
 
   return {
@@ -588,7 +827,8 @@ function makePainter(gl: WebGL2RenderingContext) {
     },
 
     /** Shadows go on a sheet of their own first, so they don't add up where they overlap. */
-    shadows(parts: Part[]) {
+    shadows(parts: Part[], solids: Solids) {
+      place(solids);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowSheet);
@@ -597,6 +837,13 @@ function makePainter(gl: WebGL2RenderingContext) {
       gl.useProgram(shapes.program);
       gl.blendEquation(gl.MAX);
       parts.forEach(draw);
+      gl.useProgram(upright.program);
+      gl.bindVertexArray(store.byModel);
+      gl.uniform4f(upright.at.zoom!, solids.camera.focal, solids.camera.height, Mesh.blur, Mesh.blur);
+      for (const { model, range: [from, to], isPeople } of solids.shadows) {
+        gl.uniform4f(upright.at.fall!, isPeople ? 0 : 1, isPeople ? 1 : 0, 0, 1);
+        if (to > from) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, (model.firstIndex + from) * 4);
+      }
       gl.blendEquation(gl.FUNC_ADD);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, shadowMap);
@@ -605,8 +852,8 @@ function makePainter(gl: WebGL2RenderingContext) {
     ground(part: Part) {
       gl.useProgram(ground.program);
       cover();
-      gl.uniform4f(ground.at.how, 0, 1, 0, 0);
-      gl.uniform4f(ground.at.film, 0, 0, 0, 0);
+      gl.uniform4f(ground.at.how!, 0, 1, 0, 0);
+      gl.uniform4f(ground.at.film!, 0, 0, 0, 0);
       draw(part);
     },
 
@@ -614,8 +861,8 @@ function makePainter(gl: WebGL2RenderingContext) {
       gl.useProgram(ground.program);
       cover();
       show(picture, ground);
-      gl.uniform4f(ground.at.how, strength, 0, 0, 0);
-      gl.uniform4f(ground.at.film, film[0] / 255, film[1] / 255, film[2] / 255, filmStrength);
+      gl.uniform4f(ground.at.how!, strength, 0, 0, 0);
+      gl.uniform4f(ground.at.film!, film[0] / 255, film[1] / 255, film[2] / 255, filmStrength);
       draw(part);
     },
 
@@ -625,11 +872,22 @@ function makePainter(gl: WebGL2RenderingContext) {
       draw(part);
     },
 
+    /** Walls and furniture. */
+    solids({ camera }: Solids, [from, to]: readonly [number, number]) {
+      if (from === to) return;
+      gl.useProgram(upright.program);
+      cover();
+      gl.uniform4f(upright.at.zoom!, camera.focal, camera.height, Mesh.soft, SNUG);
+      gl.uniform4f(upright.at.fall!, 0, 0, 0, 0);
+      gl.bindVertexArray(store.inOrder);
+      gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
+    },
+
     /** Light on top of what is there. At `knee`, a part of the radius, it is down to `level`. */
     glow(part: Part, knee: number, level: number) {
       gl.useProgram(glow.program);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-      gl.uniform4f(glow.at.how, knee, level, 0, 0);
+      gl.uniform4f(glow.at.how!, knee, level, 0, 0);
       draw(part);
     },
 

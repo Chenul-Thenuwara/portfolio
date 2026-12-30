@@ -1,7 +1,7 @@
 import type { Today } from "@/data/festivals";
 import { mix } from "../rooms/colour";
 import type { Area, Person } from "../rooms/crowd";
-import { alongWalls, beside, placer, SHOULDERS, stand, wallOf, LEAN, type Lens, type PlacedRoom, type Scene, type Standing, type Walker } from "../rooms/engine";
+import { alongWalls, beside, placer, SHOULDERS, wallOf, LEAN, type Lens, type PlacedRoom, type Scene, type Walker } from "../rooms/engine";
 import { clamp, contains, distance, lerp, normal, smooth, TURN, type Point, type Shape } from "../rooms/geometry";
 import type { Mesh, Part } from "../rooms/paint";
 import { boundsOf, NAME, ROOM_IDS } from "../rooms/letters";
@@ -82,7 +82,6 @@ export class Party implements Ground {
   private taken: { at: Point; radius: number }[] = [];
   private spots: Point[] = [];
   private props_: readonly Prop[] = [];
-  private standing = new WeakMap<Prop, Standing[][]>();
   private walkers: Walker[] = [];
   private last: Point | null = null;
   private wind: Point = [0, 0];
@@ -233,15 +232,8 @@ export class Party implements Ground {
   /* What it looks like */
 
   /** Things that stand on the ground, for the part of the picture that doesn't change all the time. */
-  props(rooms: readonly PlacedRoom[], few: boolean): { things: Standing[]; up: number; tall: boolean }[] {
-    const up = rooms.length ? smooth(Math.max(...rooms.map((room) => room.up))) : 0;
-    if (up < 0.02) return [];
-    return this.props_.map((prop) => {
-      let looks = this.standing.get(prop);
-      if (!looks) this.standing.set(prop, (looks = []));
-      const things = (looks[few ? 1 : 0] ??= prop.solids.map((solid) => stand(solid, placer({ at: prop.at, turn: prop.turn ?? 0 }), few)));
-      return { things, up, tall: prop.tall ?? false };
-    });
+  props(): readonly Prop[] {
+    return this.props_;
   }
 
   private heldBy({ person }: Walker): Held | null {

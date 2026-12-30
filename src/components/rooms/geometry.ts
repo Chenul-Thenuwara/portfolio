@@ -198,6 +198,31 @@ export function triangles(shape: Shape): number[] {
   return [...found, ...left.slice(0, 3)];
 }
 
+export interface Bounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const bounds = new WeakMap<Shape, Bounds>();
+
+/** The rectangle around a shape that never changes. */
+export function limitsOf(shape: Shape): Bounds {
+  let box = bounds.get(shape);
+  if (!box) {
+    box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const [x, y] of shape) {
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y);
+    }
+    bounds.set(shape, box);
+  }
+  return box;
+}
+
 export function contains(shape: Shape, [x, y]: Point): boolean {
   let inside = false;
   shape.forEach((a, i) => {

@@ -55,8 +55,10 @@ export interface Room {
   furniture: readonly Solid[];
   /** The same with less in it, for when the room is tiny on the screen. */
   sketch?: readonly Solid[];
-  /** Furniture that changes with the time or with what the visitor does. */
+  /** Furniture that changes with what the visitor does. Only the garden gets other shapes, everything else other colours. */
   moving?: (state: RoomState, time: number) => Solid[];
+  /** Its colours change with the time too. */
+  flickers?: boolean;
   glows?: (state: RoomState, time: number) => Glow[];
 }
 
@@ -117,6 +119,7 @@ export function filmLight(film: number, time: number): Rgb {
 /** The middle of the cinema screen, for the switch on top of it. */
 export const SCREEN: { at: Point; z: number } = { at: [1.18, 0], z: 2.25 };
 
+const FILM_SCREEN = solid(box(...SCREEN.at, 0.14, 3.1), SCREEN.z, "#ffffff", undefined, { glows: true });
 const STAGE = solid(box(0.72, 0, 0.7, 3.3), 0.14, "#4a0d1a", "#30060f");
 
 function seats(wide = 0.5): Solid[] {
@@ -251,20 +254,28 @@ const office: Solid[] = [
   solid(box(-1.75, 1.75, 0.6, 0.62), 0.85, "#dfe5ee", "#9aa7c2"),
 ];
 
+const [ALARM, ALARM_LOW] = [rgb("#ff3b30"), rgb("#a3221b")];
+const WORKING = rgb("#31c46b");
+
+/** Only the colour of the screens changes. */
 function laptops({ broken }: RoomState, time: number): Solid[] {
-  const blink = rgb(Math.sin(time * 6) > -0.2 ? "#ff3b30" : "#a3221b");
-  return DESKS.flatMap((_, desk) => {
-    const [x, y] = laptopAt(desk);
-    return group(
-      DESKS[desk],
-      solid(box(x, y, 0.8, 0.52), 0.66, "#1d2a4a", "#141d36", { base: 0.6 }),
-      solid(box(x, y, 0.68, 0.4), LAPTOP_HEIGHT, broken.includes(desk) ? blink : "#31c46b", undefined, {
-        base: 0.66,
-        glows: true,
-      }),
-    ).map((part) => ({ ...part, order: part.order + 1 }));
+  const blink = Math.sin(time * 6) > -0.2 ? ALARM : ALARM_LOW;
+  return LAPTOPS.map((part, i) => {
+    if (!part.glows) return part;
+    const colour = broken.includes(i >> 1) ? blink : WORKING;
+    return { ...part, top: colour, side: colour };
   });
 }
+
+/** Two parts for each desk: the case and the screen. */
+const LAPTOPS: readonly Solid[] = DESKS.flatMap((_, desk) => {
+  const [x, y] = laptopAt(desk);
+  return group(
+    DESKS[desk],
+    solid(box(x, y, 0.8, 0.52), 0.66, "#1d2a4a", "#141d36", { base: 0.6 }),
+    solid(box(x, y, 0.68, 0.4), LAPTOP_HEIGHT, WORKING, undefined, { base: 0.66, glows: true }),
+  ).map((part) => ({ ...part, order: part.order + 1 }));
+});
 
 /* N, the bedroom. Drawn standing up; it lies down while you fly in. */
 
@@ -390,9 +401,10 @@ export const ROOMS: Record<RoomId, Room> = {
     outline: (_, few) => (few ? C_ROUGH : C_OUTLINE),
     furniture: [...seats(), STAGE],
     sketch: [...seats(0.9), STAGE],
+    flickers: true,
     moving: ({ film }, time) => {
       const light = mix(filmLight(film, time), [255, 255, 255], 0.25);
-      return [solid(box(...SCREEN.at, 0.14, 3.1), SCREEN.z, light, light, { glows: true })];
+      return [{ ...FILM_SCREEN, top: light, side: light }];
     },
     glows: ({ film }, time) => [{ at: [-0.6, 0], z: 0.6, radius: 4.6, colour: filmLight(film, time), strength: 0.45 }],
   },
@@ -429,6 +441,7 @@ export const ROOMS: Record<RoomId, Room> = {
     view: { width: 7.2, height: 10.5, middle: [0, 0], turn: 0 },
     outline: () => clockwise(E_OUTLINE),
     furniture: office,
+    flickers: true,
     moving: laptops,
     glows: ({ broken }) =>
       DESKS.map((_, desk) => ({

@@ -94,18 +94,21 @@ function outside(wall: Shape, at: Point): Point | null {
   let near = Infinity;
   let spot: Point = at;
   let out: Point = [0, 0];
-  wall.forEach((a, i) => {
-    const b = wall[(i + 1) % wall.length];
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  let a = wall[wall.length - 1];
+  for (const b of wall) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
     const t = clamp(((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / (dx * dx + dy * dy || 1));
-    const foot: Point = [a[0] + dx * t, a[1] + dy * t];
-    const d = distance(foot, at);
+    const x = a[0] + dx * t;
+    const y = a[1] + dy * t;
+    const d = Math.sqrt((x - at[0]) ** 2 + (y - at[1]) ** 2);
     if (d < near) {
       near = d;
-      spot = foot;
+      spot = [x, y];
       out = normal(a, b);
     }
-  });
+    a = b;
+  }
   const inside = contains(wall, at);
   if (!inside && near >= ROOM_TO_WALK) return null;
   if (!inside && near > 0.001) out = [(at[0] - spot[0]) / near, (at[1] - spot[1]) / near];
@@ -188,11 +191,21 @@ export class Crowd {
     for (const person of this.people) person.shown = busy(person.at) ? 0 : 1;
   }
 
+  /** Where everybody is, one after the other. Everybody looks at everybody else, so this has to be quick. */
+  private spots = new Float64Array(0);
+
   walk(dt: number, around: Around) {
-    for (const person of this.people) this.step(person, dt, around);
+    const { people } = this;
+    if (this.spots.length !== people.length * 2) this.spots = new Float64Array(people.length * 2);
+    const { spots } = this;
+    people.forEach(({ at }, i) => spots.set(at, i * 2));
+    people.forEach((person, i) => {
+      this.step(person, i, dt, around);
+      spots.set(person.at, i * 2);
+    });
   }
 
-  private step(person: Person, dt: number, { area, walls, lamp, busy }: Around) {
+  private step(person: Person, index: number, dt: number, { area, walls, lamp, busy }: Around) {
     const text = busy(person.at);
     person.shown = clamp(person.shown + (text ? -dt * 3.5 : dt * 2.5));
     person.bored = Math.max(0, person.bored - dt);
@@ -232,10 +245,13 @@ export class Crowd {
     person.velocity = [lerp(person.velocity[0], wish(0), ease), lerp(person.velocity[1], wish(1), ease)];
 
     let [x, y] = [person.at[0] + person.velocity[0] * dt, person.at[1] + person.velocity[1] * dt];
-    for (const other of this.people) {
-      const [dx, dy] = [x - other.at[0], y - other.at[1]];
-      const d = Math.abs(dx) < 0.62 && Math.abs(dy) < 0.62 ? Math.hypot(dx, dy) : 1;
-      if (other === person || d >= 0.62 || d < 0.001) continue;
+    const { spots } = this;
+    for (let i = 0; i < spots.length; i += 2) {
+      const dx = x - spots[i];
+      const dy = y - spots[i + 1];
+      if (dx >= 0.62 || dx <= -0.62 || dy >= 0.62 || dy <= -0.62 || i === index * 2) continue;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= 0.62 || d < 0.001) continue;
       const push = ((0.62 - d) / d) * Math.min(1, dt * 4);
       x += dx * push;
       y += dy * push;
