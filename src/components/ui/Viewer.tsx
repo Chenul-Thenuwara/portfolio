@@ -31,7 +31,7 @@ const read = (link: HTMLAnchorElement): Shown => {
  * Shows the pictures of a project one by one, as large as the screen allows.
  * Every picture on the page is a link to its file, so they also open without this.
  */
-export default function Viewer({ room }: { room: RoomId }) {
+export default function Viewer({ room }: { room?: RoomId }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);

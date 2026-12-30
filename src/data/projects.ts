@@ -561,4 +561,3 @@ export const projects: Project[] = [
   },
 ];
 
-export const findProject = (slug: string) => projects.find((project) => project.slug === slug);

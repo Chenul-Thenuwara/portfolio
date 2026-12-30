@@ -7,6 +7,7 @@ import RoomSection from "@/components/rooms/RoomSection";
 import Slab, { shapeOf } from "@/components/rooms/Slab";
 import FestivalHint from "@/components/ui/FestivalHint";
 import { courses, degree, jobs, otherProjects, volunteering } from "@/data/life";
+import { moreProjects } from "@/data/more";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types/project";
 import rooms from "./opengraph-image.jpg";
@@ -118,6 +119,25 @@ function Others() {
   return (
     <section className="block" id="more" data-text>
       <BlockWord>More</BlockWord>
+      {moreProjects.map(({ slug, name, kind, summary, lead }) => (
+        <article key={slug} className="more-project">
+          <Slab
+            picture={{ src: lead.src, alt: lead.alt }}
+            to={`/projects/${slug}`}
+            height={34}
+            sizes="(max-width: 760px) 92vw, (max-width: 2000px) 760px, 1080px"
+          />
+          <div>
+            <h3>{kind}</h3>
+            <p>{summary}</p>
+            <p className="more-link">
+              <Link href={`/projects/${slug}`} prefetch={false}>
+                More about the {name.toLowerCase()}
+              </Link>
+            </p>
+          </div>
+        </article>
+      ))}
       <div className="two-up">
         {otherProjects.map(({ name, text, built }) => (
           <article key={name}>
@@ -146,7 +166,7 @@ function About() {
           degree.
         </p>
         <p>
-          I built four of the six projects above on my own: Cineora, the IT portal, Nightstand and Capelore. Prism and
+          I built four of the six letters on my own: Cineora, the IT portal, Nightstand and Capelore. Prism and
           Easy Idama began in groups of six, and I went back to both of them in December 2026.
         </p>
       </div>

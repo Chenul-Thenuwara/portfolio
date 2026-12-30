@@ -740,6 +740,18 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   gap: 3rem clamp(2rem, 7vw, 7rem);
 }
 
+.more-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+  margin-bottom: clamp(4rem, 10vh, 7rem);
+}
+
+.more-project h3 { font-size: clamp(1.5rem, 2.2vw, 2.1rem); }
+.more-project p { margin-top: 0.8rem; }
+.more-link { font-weight: 650; }
+
 .two-up h3 { font-size: 1.9rem; margin-bottom: 0.7rem; }
 
 .small {
@@ -846,7 +858,8 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
   .showing-text,
   .about,
   .entries > li,
-  .volunteering { grid-template-columns: minmax(0, 1fr); }
+  .volunteering,
+  .more-project { grid-template-columns: minmax(0, 1fr); }
 
   .showing-text a { grid-column: 1; }
   .about .slab { width: 75%; }
@@ -904,6 +917,26 @@ html:not([data-stage]) .slab-slot { box-shadow: 0 1.2rem 2.4rem rgb(20 26 64 / 0
 .on-ground > .slab[data-shape="wide"] {
   width: min(100%, 86vh * var(--ratio));
   margin-left: max(0px, (100% - var(--wide)) / 2);
+}
+
+.ground-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 3rem clamp(2.5rem, 6vw, 6rem);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-top: 6rem;
+}
+
+.ground-end {
+  margin-top: clamp(4.5rem, 13vh, 8rem);
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+@media (max-width: 1000px) {
+  .ground-start { grid-template-columns: minmax(0, 1fr); align-content: start; }
 }
 
 .story {
@@ -985,14 +1018,14 @@ html:has(.viewer[open]) {
   height: 100%;
   max-height: none;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: var(--ground);
+  background: var(--ground, var(--day));
   color: var(--ink);
   transition: opacity 0.2s;
 
   @starting-style { opacity: 0; }
 }
 
-html[data-lights="off"] .viewer { background: color-mix(in srgb, var(--ground) 22%, #10142c); }
+html[data-lights="off"] .viewer { background: color-mix(in srgb, var(--ground, var(--day)) 22%, #10142c); }
 .viewer[open] { display: grid; }
 
 .viewer-bar {

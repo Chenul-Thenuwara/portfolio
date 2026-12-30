@@ -73,7 +73,7 @@ Then open http://localhost:3000.
 
 | To change | Look in |
 | :-- | :-- |
-| Projects | `src/data/projects.ts`, with pictures in `public/images/projects/` |
+| Projects | `src/data/projects.ts` for the six letters and `src/data/more.ts` for all others, with pictures in `public/images/projects/` |
 | Work, study and volunteering | `src/data/life.ts` |
 | Trips | `src/data/trips.ts`. A trip shows up once it has a photo. |
 | Festival dates and texts | `src/data/festivals.ts`. Dates that move from year to year are filled in for 2027 and 2028. |
