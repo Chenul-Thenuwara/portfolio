@@ -20,12 +20,12 @@ export default function FestivalHint() {
     );
   }
   return (
-    <>
+    <span className="festival-hint">
       {greeting}{" "}
       <span className="moves">
         <span className="with-mouse">{hint}</span>
         <span className="with-touch">{hint.replace("Click", "Tap").replace("click", "tap").replace("Point at", "Touch")}</span>
       </span>
-    </>
+    </span>
   );
 }

@@ -424,6 +424,9 @@ html[data-bar="light"] :is(.site-header, .site-footer) { color: var(--light-ink)
   font-weight: 650;
 }
 
+/* What is different today gets a line of its own. */
+.festival-hint { display: block; margin-top: 0.5em; }
+
 .with-touch { display: none; }
 
 /* Without motion there is nothing to play with. */
