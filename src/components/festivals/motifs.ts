@@ -68,10 +68,49 @@ export const MOTIFS = {
 
 export type MotifName = keyof typeof MOTIFS;
 
+/** Leaves out the points between two others that are nearly on the line between them. */
+function simpler(points: readonly Point[], off: number): Point[] {
+  const [a, b] = [points[0], points[points.length - 1]];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const long = Math.hypot(dx, dy);
+  let [far, most] = [0, off];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = [points[i][0] - a[0], points[i][1] - a[1]];
+    const d = long ? abs(x * dy - y * dx) / long : Math.hypot(x, y);
+    if (d > most) [far, most] = [i, d];
+  }
+  return far ? [...simpler(points.slice(0, far + 1), off).slice(0, -1), ...simpler(points.slice(far), off)] : [a, b];
+}
+
+/** How large a motif is at most on the screen, in pixels, and how far its edge may be off then. Never as much as a fifth of a pixel. */
+const SIZES = [[1.2, 0.12], [2.5, 0.06], [6, 0.03], [14, 0.012]] as const;
+const small = new Map<MotifName, Motif[]>();
+
+/** The motif with as many corners as somebody can see at this size. */
+function shapeFor(name: MotifName, pixels: number): Motif {
+  const whole = MOTIFS[name];
+  const i = SIZES.findIndex(([most]) => pixels < most);
+  if (i < 0) return whole;
+  let looks = small.get(name);
+  if (!looks) small.set(name, (looks = []));
+  if (!looks[i]) {
+    const points = simpler([...whole.points, whole.points[0]], SIZES[i][1]).slice(0, -1);
+    const parts = points.length > 2 ? triangles(points) : [];
+    looks[i] = parts.length === (points.length - 2) * 3 && parts.length ? { points, parts } : whole;
+  }
+  return looks[i];
+}
+
+/** The part of the picture that anybody can see, in pixels. */
+export const frame = { left: 0, top: 0, right: 0, bottom: 0 };
+
+const isSeen = ([x, y]: Point, r: number) => x > frame.left - r && x < frame.right + r && y > frame.top - r && y < frame.bottom + r;
+
 /** Draws a motif at a place on the plan. `thin` below 1 makes it narrow, like something that turns over in the air. */
 export function put(mesh: Mesh, lens: Lens, name: MotifName, [x, y]: Point, z: number, size: number, angle: number, colour: Rgb, ink: Ink = {}, thin = 1) {
-  if (size * lens.scale(z) < 0.4) return;
-  const { points, parts } = MOTIFS[name];
+  const pixels = size * lens.scale(z);
+  if (pixels < 0.4 || !isSeen(lens.toScreen([x, y], z), pixels * 1.5)) return;
+  const { points, parts } = shapeFor(name, pixels);
   const [c, s] = [cos(angle) * size, sin(angle) * size];
   for (const [px, py] of points) mesh.see(lens, [x + px * thin * c - py * s, y + px * thin * s + py * c], z);
   mesh.fill(colour, { ...ink, parts });
@@ -91,7 +130,7 @@ export function line(mesh: Mesh, lens: Lens, a: Point, from: number, b: Point, t
 /** A pool of light. */
 export function glow(mesh: Mesh, lens: Lens, at: Point, z: number, radius: number, colour: Rgb, strength: number) {
   const [spot, r] = [lens.toScreen(at, z), radius * lens.scale(z)];
-  if (strength > 0.01) mesh.glow(box(...spot, r * 2, r * 2), spot, r, colour, strength);
+  if (strength > 0.01 && isSeen(spot, r)) mesh.glow(box(...spot, r * 2, r * 2), spot, r, colour, strength);
 }
 
 /** A ball with a bright side towards the lamp. */

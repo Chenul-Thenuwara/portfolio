@@ -478,6 +478,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (party) {
       party.covered = covered;
       party.calm = calm.matches;
+      party.sparse = slow;
     }
     const busy = ([x, y]: Point) =>
       covered.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);

@@ -9,7 +9,7 @@ import { getRoomState, type RoomState } from "../rooms/state";
 import { addBeads, addHat, addHeld, handOf } from "./clothes";
 import { beadsOf, GAMES, Hearts, Kites, Tables, Vase } from "./games";
 import { at, between, Bits, cast, LAYERS, Litter, type Game, type Ground, type Layer, type Pen, type Prop, type World } from "./kit";
-import { dice, glow, line, put } from "./motifs";
+import { dice, frame, glow, line, put } from "./motifs";
 import { THEMES, type Held, type Theme } from "./themes";
 
 /** The ground around the name, as the first screen shows it. */
@@ -73,6 +73,8 @@ export class Party implements Ground {
   covered: readonly Area[] = [];
   /** With less motion nothing falls and nothing flies. */
   calm = false;
+  /** A slow device gets fewer small things. */
+  sparse = false;
 
   private game: Game | null = null;
   private around: Surroundings | null = null;
@@ -286,6 +288,8 @@ export class Party implements Ground {
         return Math.max(0, far);
       },
     };
+    Object.assign(frame, { left: 0, top: -scene.above, right: scene.width, bottom: scene.height - scene.above });
+    this.litter.sparse = this.sparse;
     const parts = {} as Record<Layer, Part>;
     for (const layer of LAYERS) {
       parts[layer] = mesh.part(() => {
@@ -309,13 +313,11 @@ export class Party implements Ground {
     const { trim } = this.theme;
     if (!trim || (layer === "sparks" && !(trim.lit && night > 0.3))) return;
     const few = lens.scale() < 16;
-    const shows = showsOn(lens);
     for (const room of rooms) {
       if (room.up < 0.05) continue;
       const z = wallOf(room);
       const size = trim.size * smooth(room.up * 1.6);
       alongWalls(room, state, few, trim.gap).forEach((spot, i) => {
-        if (!shows(spot, z)) return;
         const colour = trim.colours[i % trim.colours.length];
         const on = trim.lit && !this.calm ? 0.62 + 0.38 * Math.sin(time * 2.6 + i * 2.4) : 1;
         if (layer === "sparks") glow(mesh, lens, spot, z + 0.1, 0.75, colour, 0.5 * on * night * room.up);
@@ -402,7 +404,7 @@ export class Party implements Ground {
     const high = 8;
     const long = high / air.speed;
     const [wide, deep] = [view.right - view.left, view.bottom - view.top];
-    const count = Math.round(air.count * clamp((wide * deep) / 700, 0.35, 1.3));
+    const count = Math.round(air.count * clamp((wide * deep) / 700, 0.35, 1.3) * (this.sparse ? 0.5 : 1));
     for (let i = 0; i < count; i++) {
       const own = (i * 0.61803) % 1;
       const turns = time / long + own;
@@ -431,13 +433,4 @@ export class Party implements Ground {
       else put(mesh, lens, "bat", spot, 4, 0.62, angle, [104, 80, 148], { own: 0.4, alpha: up * dim(spot, 4) }, flap);
     }
   }
-}
-
-/** Says whether a place shows on the screen, roughly. */
-function showsOn(lens: Lens) {
-  const more = 80;
-  return (spot: Point, z: number) => {
-    const [x, y] = lens.toScreen(spot, z);
-    return x > -more && y > -400 && x < window.innerWidth + more && y < window.innerHeight + 400;
-  };
 }

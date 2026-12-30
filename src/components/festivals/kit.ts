@@ -287,6 +287,8 @@ export interface Leaf {
 export class Litter {
   leaves: Leaf[] = [];
   loose = false;
+  /** Slow devices get only half of them. */
+  sparse = false;
 
   step({ dt, lamp, wind }: World) {
     if (!this.loose) return;
@@ -314,7 +316,8 @@ export class Litter {
   draw(layer: Layer, pen: Pen) {
     const { mesh, lens, dim, up } = pen;
     if (layer !== "flat") return;
-    for (const { motif, colour, x, y, z, size, angle } of this.leaves) {
+    for (let i = 0; i < this.leaves.length; i += this.sparse ? 2 : 1) {
+      const { motif, colour, x, y, z, size, angle } = this.leaves[i];
       put(mesh, lens, motif, [x, y], z, size, angle, colour, { own: 0, alpha: dim([x, y], z) * up });
     }
   }
