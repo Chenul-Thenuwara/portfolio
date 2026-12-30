@@ -69,7 +69,7 @@ function soften(shape: Shape, few = false): Shape {
   return rounded(shape, size, few ? 1 : size < 0.05 ? 2 : 3).shape;
 }
 
-function solid(shape: Shape, height: number, top: string | Rgb, side?: string | Rgb, extra?: Partial<Solid>): Solid {
+export function solid(shape: Shape, height: number, top: string | Rgb, side?: string | Rgb, extra?: Partial<Solid>): Solid {
   const outline = clockwise(shape);
   const isBox = outline.length === 4;
   const colour = typeof top === "string" ? rgb(top) : top;
@@ -89,7 +89,7 @@ function solid(shape: Shape, height: number, top: string | Rgb, side?: string | 
 }
 
 /** Puts things on top of or right next to each other, first one at the bottom. */
-function group(at: Point, ...parts: Solid[]): Solid[] {
+export function group(at: Point, ...parts: Solid[]): Solid[] {
   return parts.map((part, order) => ({ ...part, anchor: at, order }));
 }
 
@@ -506,3 +506,11 @@ export const NAME: { width: number; height: number; at: Record<RoomId, Point> } 
   height: 22.4,
   at: { C: [-7.95, -5.9], H: [1.05, -5.9], E: [9.65, -5.9], N: [-9.25, 5.9], U: [0.6, 5.9], L: [9.75, 5.9] },
 };
+
+/** The rectangle around the walls of a letter, on its own floor plan. */
+export function boundsOf(id: RoomId, state: RoomState) {
+  const outline = ROOMS[id].outline(state, true);
+  const [xs, ys] = [outline.map(([x]) => x), outline.map(([, y]) => y)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { middle: [(left + right) / 2, (top + bottom) / 2] as Point, width: right - left, height: bottom - top };
+}

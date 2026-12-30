@@ -20,6 +20,7 @@ import {
 } from "./geometry";
 import { BALL, filmLight, ROOM_IDS, ROOMS, trackAt, type Room, type RoomId, type Solid } from "./letters";
 import { Mesh, type FloorPicture, type Ink, type Painter, type Part } from "./paint";
+import type { Party } from "../festivals/party";
 import type { RoomState } from "./state";
 
 /** A camera that looks straight down. Tall things lean away from the point below it. */
@@ -98,6 +99,8 @@ export interface Scene {
   state: RoomState;
   time: number;
   font: string;
+  /** What is different on a festival. */
+  party: Party | null;
 }
 
 const DAY_LIGHT: readonly Rgb[] = [[1, 1, 1], [0.97, 0.972, 0.98], [0.82, 0.84, 0.9]];
@@ -151,7 +154,7 @@ interface Edge {
   middle: Point;
 }
 
-interface Standing {
+export interface Standing {
   solid: Solid;
   shape: Shape;
   dark: Shape;
@@ -180,6 +183,8 @@ interface Built {
   outer: Edge[];
   inner: Edge[];
   furniture: Standing[];
+  /** Places along the top of the walls, for festivals. */
+  top?: { gap: number; points: Point[] };
 }
 
 /** Two sides that meet at a flatter angle than this belong to one curve. The numbers are cosines. */
@@ -222,13 +227,13 @@ const along = (a: Point, b: Point, t: number): Point => [lerp(a[0], b[0], t), le
 /** Every room once for a look from close by, and once with fewer details. */
 const built = new Map<string, Built>();
 
-function placer({ at, turn }: PlacedRoom) {
+export function placer({ at, turn }: Pick<PlacedRoom, "at" | "turn">) {
   const c = Math.cos(turn);
   const s = Math.sin(turn);
   return ([x, y]: Point): Point => [at[0] + x * c - y * s, at[1] + x * s + y * c];
 }
 
-function stand(solid: Solid, place: (point: Point) => Point, few: boolean): Standing {
+export function stand(solid: Solid, place: (point: Point) => Point, few: boolean): Standing {
   const shape = (few ? solid.rough : solid.shape).map(place);
   return { solid, shape, dark: solid.dark.map(place), edges: edgesOf(shape), middle: centre(shape), anchor: place(solid.anchor) };
 }
@@ -275,6 +280,23 @@ function build(placed: PlacedRoom, state: RoomState, few: boolean): Built {
 /** The walls of all rooms, for the people who walk around them. */
 export const wallsOf = (rooms: PlacedRoom[], state: RoomState): Shape[] =>
   rooms.map((placed) => build(placed, state, true).outline);
+
+/** Places along the top of the walls of a room, about this far from each other. */
+export function alongWalls(placed: PlacedRoom, state: RoomState, few: boolean, gap: number): readonly Point[] {
+  const shell = build(placed, state, few);
+  if (shell.top?.gap === gap) return shell.top.points;
+  const line = inset(shell.outline, ROOMS[placed.id].thickness / 2);
+  const points: Point[] = [];
+  let left = 0;
+  line.forEach((a, i) => {
+    const b = line[(i + 1) % line.length];
+    const length = distance(a, b);
+    for (; left < length; left += gap) points.push(along(a, b, left / length));
+    left -= length;
+  });
+  shell.top = { gap, points };
+  return points;
+}
 
 /* Everything upright */
 
@@ -381,6 +403,9 @@ let rooms: Rooms | null = null;
 interface Rooms {
   still: string;
   shadows: Part;
+  /** Things of a festival that stand on the ground: the low ones, and those that hide people behind them. */
+  low: Part;
+  tall: Part;
   floors: { id: RoomId; part: Part; strength: number; film: Rgb; filmStrength: number }[];
   solids: Part;
   year: Part;
@@ -397,19 +422,32 @@ export function drawScene(paint: Painter, scene: Scene): boolean {
   const ground = loose.part(() => loose.sheet([0, -above, width, height - above], scene.ground, { own: 0 }));
   const people = scene.crowd > 0.01 ? addPeople(scene, up) : null;
   const blocks = scene.blocks.length ? addBlocks(scene) : null;
+  const party = scene.party && scene.crowd > 0.01 ? scene.party.draw(loose, scene) : null;
 
   paint.begin({ width, height, above, lamp, reach, falloff: falloff(night), shadow: shadowTone(night) });
-  paint.shadows([rooms.shadows, ...(people ? [people.shadows] : []), ...(blocks ? [blocks.shadows] : [])]);
+  const thrown = [people?.shadows, blocks?.shadows, party?.shadows].filter((part) => part !== undefined);
+  paint.shadows([rooms.shadows, ...thrown]);
   paint.ground(ground);
+  if (party) {
+    paint.ground(party.flat);
+    paint.shapes(rooms.low);
+    paint.shapes(party.near);
+    paint.glow(party.warm, 0.25, 0.48);
+  }
   if (people) {
     paint.glow(people.torches, 0.25, 0.48);
     paint.shapes(people.bodies);
   }
+  if (party) paint.shapes(rooms.tall);
   // People never stand in front of a wall, so the rooms cover them.
   for (const { id, part, ...ink } of rooms.floors) paint.floor(part, { picture: floorPicture(paint, scene, id), ...ink });
   paint.shapes(rooms.solids);
   if (rooms.year[1] < rooms.year[2]) paint.label(rooms.year, floorPicture(paint, scene, "U"));
   paint.glow(rooms.glows, 0.45, 0.38);
+  if (party) {
+    paint.shapes(party.air);
+    paint.glow(party.sparks, 0.12, 0.35);
+  }
   if (blocks) {
     paint.veil(blocks.veil);
     paint.shapes(blocks.bodies);
@@ -429,7 +467,7 @@ function floorPicture(paint: Painter, { state, font, detail }: Scene, id: RoomId
 /** A sinking room takes on the colour of the ground. */
 const solidity = (room: PlacedRoom) => smooth(room.up * 1.6);
 
-const wallOf = ({ id, up, lift }: PlacedRoom) => ROOMS[id].wall * up * (1 + lift * 0.4);
+export const wallOf = ({ id, up, lift }: PlacedRoom) => ROOMS[id].wall * up * (1 + lift * 0.4);
 
 const shadowTone = (night: number) => mix(DAY_SHADOW, NIGHT_SHADOW, night);
 
@@ -448,6 +486,7 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
   const ball: Point = track ? track.place(trackAt(state.story)) : [0, 0];
   const mesh = standing;
   mesh.clear();
+  const props = scene.party?.props(rooms, few) ?? [];
 
   const shadows = mesh.part(() => {
     const ink = blurred();
@@ -460,7 +499,26 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
         mesh.fill(OF_ROOMS, ink);
       }
     }
+    for (const { things, up } of props) {
+      for (const { solid, dark } of things) {
+        if (solid.base) continue;
+        const tip = shadowAt(solid.height * up, lamp, lampHeight);
+        pull(dark, lamp, (corner, moves) => mesh.see(lens, moves ? tip(corner) : corner));
+        mesh.fill(OF_PEOPLE, ink);
+      }
+    }
   });
+  const outside = (tall: boolean) =>
+    mesh.part(() =>
+      mesh.sort(() => {
+        for (const { things, up, tall: own } of props) {
+          if (own !== tall) continue;
+          const place = { id: "C", at: [0, 0], turn: 0, up, lift: 0, lit: night * 0.35 } as const;
+          for (const thing of things) addThing(mesh, scene, lamp, place, thing, [], 0);
+        }
+      }),
+    );
+  const [low, tall] = [outside(false), outside(true)];
 
   const floors = parts.map(({ placed, shell }) => {
     const strength = solidity(placed);
@@ -505,7 +563,7 @@ function addRooms(scene: Scene, rooms: PlacedRoom[]): Rooms {
       }
     }
   });
-  return { still: scene.still, shadows, floors, solids, year, glows };
+  return { still: scene.still, shadows, low, tall, floors, solids, year, glows };
 }
 
 function addWalls(mesh: Mesh, scene: Scene, lamp: Point, placed: PlacedRoom, { outer, inner }: Built, height: number) {
@@ -595,7 +653,7 @@ function addSides(mesh: Mesh, lens: Lens, edges: Edge[], base: number, height: n
 
 /* People */
 
-interface Walker {
+export interface Walker {
   person: Person;
   at: Point;
   /** One step ahead of them, and one to their right. */
@@ -606,27 +664,29 @@ interface Walker {
   height: number;
 }
 
-const HEAD = 1.62;
-const SHOULDERS = 1.36;
+export const HEAD = 1.62;
+export const SHOULDERS = 1.36;
 const HIPS = 0.8;
 /** From this high up, real heights make people near the edge look as if they lie down. */
-const LEAN = 0.5;
-const TORCH = rgb("#ffc474");
+export const LEAN = 0.5;
+/** The warm light people carry in the dark. */
+export const TORCH = rgb("#ffc474");
 
-function peopleIn({ people, crowd, lens, width, height, above }: Scene): Walker[] {
+function peopleIn({ people, crowd, lens, width, height, above, party }: Scene): Walker[] {
   const edge = lens.scale() * 4;
   return people.flatMap((person) => {
     const { at, angle, size } = person;
     const up = smooth(crowd * person.shown);
     const [x, y] = lens.toScreen(at);
     if (up < 0.02 || x < -edge || y < -above - edge || x > width + edge || y > height - above + edge) return [];
-    const [c, s] = [Math.cos(angle) * size, Math.sin(angle) * size];
+    const way = party?.theme.backwards ? -size : size;
+    const [c, s] = [Math.cos(angle) * way, Math.sin(angle) * way];
     return [{ person, at, ahead: [c, s], right: [-s, c], up, height: HEAD * size * up }];
   });
 }
 
 /** A place next to somebody: so far ahead of them, and so far to their right. */
-const beside = ({ at, ahead, right }: Walker, a: number, r: number): Point => [
+export const beside = ({ at, ahead, right }: Walker, a: number, r: number): Point => [
   at[0] + ahead[0] * a + right[0] * r,
   at[1] + ahead[1] * a + right[1] * r,
 ];
@@ -667,7 +727,7 @@ function addPeople(scene: Scene, rooms: PlacedRoom[]) {
     for (const walker of people) {
       if (!walker.person.torch) continue;
       const at = lens.toScreen(beside(walker, 0.75, 0.1));
-      loose.glow(box(...at, radius * 2, radius * 2), at, radius, TORCH, 0.75 * dusk * walker.up);
+      loose.glow(box(...at, radius * 2, radius * 2), at, radius, scene.party?.theme.torch ?? TORCH, 0.75 * dusk * walker.up);
     }
   });
   const bodies = loose.part(() => {
@@ -733,6 +793,7 @@ function addPerson(mesh: Mesh, scene: Scene, walker: Walker, lamp: Point, covere
   }
   flat(0, 0.15, 0.29, SHOULDERS, coat);
   flat(0.03, 0.15, 0.13, HEAD, paint(person.hair));
+  scene.party?.dress(mesh, lens, walker, paint);
 }
 
 /** True when a wall stands between the lamp and the top of a thing. */

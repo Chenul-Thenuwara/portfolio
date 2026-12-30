@@ -18,6 +18,8 @@ export interface Person {
   hair: Rgb;
   /** Has a light with them when it's dark. */
   torch: boolean;
+  /** Always the same for one person: decides what they wear on a festival. */
+  luck: number;
 
   velocity: Point;
   goal: Point;
@@ -73,6 +75,7 @@ function newPerson(at: Point): Person {
     trousers: pick(TROUSERS),
     hair: pick(HAIR),
     torch: Math.random() < 0.45,
+    luck: Math.random(),
     velocity: [0, 0],
     goal: at,
     speed: between(0.75, 1.35),
@@ -138,13 +141,33 @@ function keepOut(walls: Shape[], at: Point): Point {
 /** Everybody on the ground: they stroll, gather around the lamp, get bored of it, and run when they are startled. */
 export class Crowd {
   people: Person[] = [];
+  /** On a festival people wear other colours. */
+  private coats: readonly Rgb[] = COATS;
+  /** They run from the lamp instead of following it. */
+  private shy = false;
+
+  dressUp({ coats, children = 0, shy = false }: { coats?: readonly Rgb[]; children?: number; shy?: boolean }) {
+    this.coats = coats ?? COATS;
+    this.shy = shy;
+    this.children = children;
+    for (const person of this.people) this.dress(person);
+  }
+
+  /** How many of them are small, from 0 to 1. */
+  private children = 0;
+
+  private dress(person: Person): Person {
+    person.coat = pick(this.coats);
+    if (person.luck < this.children) person.size = 0.68;
+    return person;
+  }
 
   /** Makes sure the area has the right number of people. */
   settle(area: Area, walls: Shape[], most: number) {
     const size = (area.right - area.left) * (area.bottom - area.top);
     const count = Math.round(clamp(size * PEOPLE_PER_UNIT, 24, most));
     this.people = this.people.filter(({ at }) => within(area, at)).slice(0, count);
-    while (this.people.length < count) this.people.push(newPerson(keepOut(walls, somewhere(area))));
+    while (this.people.length < count) this.people.push(this.dress(newPerson(keepOut(walls, somewhere(area)))));
   }
 
   startle(from: Point) {
@@ -182,7 +205,9 @@ export class Crowd {
     if (person.scared) {
       pace = 4.4;
     } else if (follows) {
-      goal = [lamp[0] + person.place[0], lamp[1] + person.place[1]];
+      goal = this.shy
+        ? [2 * person.at[0] - lamp[0], 2 * person.at[1] - lamp[1]]
+        : [lamp[0] + person.place[0], lamp[1] + person.place[1]];
       pace = distance(person.at, goal) > 1.6 ? 2.5 : 1.3;
       person.patience -= dt;
       if (person.patience < 0) {

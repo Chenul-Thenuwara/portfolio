@@ -149,6 +149,9 @@ html[data-flying] :is(main, .site-footer) {
   color: var(--ink);
 }
 
+/* Some festivals are at night. The ground is dark only once the stage draws it. */
+html[data-stage][data-dusk] .hero { --ink: var(--light-ink); color: var(--ink); }
+
 /* When a shadow falls on dark text, the text keeps some light of its own. */
 :is(.room, .on-ground):not([data-room="C"], [data-room="N"]) :is([data-text] > :not(.block-word), figcaption) { --glow: var(--ground, var(--day)); }
 html[data-bar="dark"] :is(.site-links, .menu-button, .letter-name) { --glow: var(--bar-ground); }
@@ -422,6 +425,11 @@ html[data-bar="light"] :is(.site-header, .site-footer) { color: var(--light-ink)
 }
 
 .with-touch { display: none; }
+
+/* Without motion there is nothing to play with. */
+@media (prefers-reduced-motion: reduce) {
+  .moves { display: none; }
+}
 
 @media (hover: none) {
   .with-touch { display: inline; }

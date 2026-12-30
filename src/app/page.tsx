@@ -5,6 +5,7 @@ import Journal from "@/components/Journal";
 import BlockWord from "@/components/rooms/BlockWord";
 import RoomSection from "@/components/rooms/RoomSection";
 import Slab, { shapeOf } from "@/components/rooms/Slab";
+import FestivalHint from "@/components/ui/FestivalHint";
 import { courses, degree, jobs, otherProjects, volunteering } from "@/data/life";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types/project";
@@ -48,8 +49,7 @@ function Hero() {
           Class Honours.
         </p>
         <p className="hero-hint">
-          Each letter is something I made. <span className="with-mouse">Your mouse is the lamp, and people follow it.</span>
-          <span className="with-touch">Your finger is the lamp, and people follow it.</span>
+          Each letter is something I made. <FestivalHint />
         </p>
       </div>
       <div className="name-frame" data-frame>

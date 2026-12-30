@@ -1,3 +1,5 @@
+import { festivalNow } from "@/data/festivals";
+import { Party } from "../festivals/party";
 import { layoutWord } from "./alphabet";
 import { contrast, css, luminance, mix, rgb, under, type Rgb } from "./colour";
 import { Crowd, type Area } from "./crowd";
@@ -5,6 +7,7 @@ import { drawScene, Lens, wallsOf, type Block, type PlacedRoom } from "./engine"
 import { clamp, distance, lerp, roundedBox, smooth, triangles, type Point, type Shape } from "./geometry";
 import {
   BALL,
+  boundsOf,
   filmLight,
   HOME_LAMPS,
   LAPTOP_HEIGHT,
@@ -175,12 +178,14 @@ interface Opening {
 }
 
 let lens = new Lens(0, 0, 0, 0, 1000, 20);
-let turn = 0;
+/** How far each letter is turned. */
+const turns: number[] = ROOM_IDS.map(() => 0);
+const turnOf = (room: RoomId) => turns[ROOM_IDS.indexOf(room)];
 
 /** From a room's floor plan to the plan with all six letters. */
 function onPlan(room: RoomId, [x, y]: Point): Point {
   const [ox, oy] = NAME.at[room];
-  const angle = room === "N" ? turn : 0;
+  const angle = turnOf(room);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [ox + x * c - y * s, oy + x * s + y * c];
 }
@@ -189,7 +194,7 @@ function onPlan(room: RoomId, [x, y]: Point): Point {
 export function pointIn(room: RoomId, clientX: number, clientY: number, z: number): Point {
   const [x, y] = lens.toWorld([clientX, clientY], z);
   const [ox, oy] = NAME.at[room];
-  const angle = room === "N" ? -turn : 0;
+  const angle = -turnOf(room);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [(x - ox) * c - (y - oy) * s, (x - ox) * s + (y - oy) * c];
 }
@@ -270,6 +275,14 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
   };
 
   const crowd = new Crowd();
+  const today = festivalNow();
+  const party = today && new Party(today);
+  const theme = party?.theme;
+  if (today && theme) {
+    crowd.dressUp(theme);
+    root.dataset.festival = today.festival.id;
+    root.toggleAttribute("data-dusk", Boolean(theme.night));
+  }
   let area: Area = { left: 0, top: 0, right: 0, bottom: 0 };
 
   let look: Look | null = null;
@@ -392,17 +405,22 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
     area = streets();
     const most = (width <= 760 ? 56 : 110) * (slow ? 0.6 : 1);
-    crowd.settle(area, wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState()), most);
+    const walls = wallsOf(ROOM_IDS.map((id) => placed(id, 0)), getRoomState());
+    crowd.settle(area, walls, most);
+    if (party && plan) party.settle({ ...plan, area, walls });
   }
 
   const placed = (id: RoomId, up: number): PlacedRoom => ({
     id,
     at: NAME.at[id],
-    turn: id === "N" ? turn : 0,
+    turn: turnOf(id),
     up,
     lift: 0,
     lit: 0,
   });
+
+  /** What the first screen shows, and where its text is. Pages without the name have none. */
+  let plan: { view: Area; texts: Area[] } | null = null;
 
   /** All the ground that shows around the name, and a little more. */
   function streets(): Area {
@@ -416,13 +434,28 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         scale: Math.max(1, Math.min(box.width / NAME.width, box.height / NAME.height)),
       };
     }
+    const seenFrom = (left: number, top: number, right: number, bottom: number): Area => ({
+      left: (left - look.cx) / look.scale,
+      right: (right - look.cx) / look.scale,
+      top: (top - look.cy) / look.scale,
+      bottom: (bottom - look.cy) / look.scale,
+    });
+    plan = shot
+      ? {
+          view: seenFrom(0, 0, width, screen),
+          texts: [
+            seenFrom(0, -400, width, barHeight),
+            ...shot.texts.map((text) => {
+              const { left, top, right, bottom } = text.getBoundingClientRect();
+              const page = window.scrollY - shot.top;
+              return seenFrom(left - 12, top + page - 12, right + 12, bottom + page + 12);
+            }),
+          ],
+        }
+      : null;
     const more = 4;
-    return {
-      left: -look.cx / look.scale - more,
-      right: (width - look.cx) / look.scale + more,
-      top: -look.cy / look.scale - more,
-      bottom: (screen - look.cy) / look.scale + more,
-    };
+    const { left, right, top, bottom } = seenFrom(0, 0, width, screen);
+    return { left: left - more, right: right + more, top: top - more, bottom: bottom + more };
   }
 
   /** Where text covers the ground, seen from the ground. */
@@ -440,12 +473,18 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
   function moveCrowd(dt: number, awake: boolean, state: RoomState) {
     const covered = textOnGround();
+    if (party) {
+      party.covered = covered;
+      party.calm = calm.matches;
+    }
     const busy = ([x, y]: Point) =>
       covered.some((box) => x > box.left && x < box.right && y > box.top && y < box.bottom);
     if (calm.matches) crowd.still(busy);
     else if (awake && lamp) {
       const walls = wallsOf(ROOM_IDS.map((id) => placed(id, 0)), state);
-      crowd.walk(dt, { area, walls, lamp: lens.toWorld(lamp), busy });
+      const under = lens.toWorld(lamp);
+      crowd.walk(dt, { area, walls: party ? [...walls, ...party.obstacles] : walls, lamp: under, busy });
+      party?.step(dt, time, under, crowd.people, Math.min(...look!.up) > 0.9);
     }
   }
 
@@ -485,10 +524,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
         ...empty,
         ...fit(shot, NAME.width, NAME.height),
         up: ROOM_IDS.map(() => 1),
-        lit: shot.evening ? 1 : 0,
-        ground: shot.evening ? EVENING_GROUND : DAY_GROUND,
-        night: shot.evening ? 0.8 : 0,
-        lampHeight: 15,
+        lit: shot.evening || theme?.night ? 1 : 0,
+        ground: (shot.evening && !theme?.night ? null : theme?.ground) ?? (shot.evening ? EVENING_GROUND : DAY_GROUND),
+        night: theme?.night ?? (shot.evening ? 0.8 : 0),
+        lampHeight: theme?.noon && !shot.evening ? 34 : 15,
       };
     }
 
@@ -647,7 +686,11 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     }
 
     const glide = (from: number, to: number) => (Math.abs(to - from) < 0.01 ? to : lerp(from, to, 1 - Math.exp(-dt * 9)));
-    turn = look.turn;
+    // Letters that don't stand straight do so only while all of them are there.
+    const all = smooth((Math.min(...look.up) - 0.5) * 2);
+    ROOM_IDS.forEach((id, i) => {
+      turns[i] = (id === "N" ? look!.turn : 0) + (party?.turnOf(i) ?? 0) * all;
+    });
     const focal = unit * 12.4;
     lens = new Lens(look.x, look.y, look.cx, look.cy, focal, focal / look.scale + REFERENCE_WALL);
 
@@ -656,6 +699,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     ROOM_IDS.forEach((id, i) => {
       lifts[i] = glide(lifts[i], letter === `letter-${id}` ? 1 : 0);
     });
+    party?.point(ROOM_IDS.findIndex((id) => letter === `letter-${id}`));
     for (const picture of pictures) picture.lift = glide(picture.lift, picture.face === link ? 1 : 0);
 
     const state = getRoomState();
@@ -685,11 +729,12 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     if (state !== drawnState) version++;
     drawnState = state;
     const still = [
-      ...[look.x, look.y, look.cx, look.cy, look.scale, turn, look.lit, night, ...look.up, ...lifts].map((n) => n.toFixed(3)),
+      ...[look.x, look.y, look.cx, look.cy, look.scale, ...turns, look.lit, night, ...look.up, ...lifts].map((n) => n.toFixed(3)),
       ...[...ground, ...light].map((n) => n.toFixed(1)),
       cinema,
       helpdesk,
       version,
+      party?.version,
       new Date().getMinutes(),
       ratio,
       font,
@@ -718,7 +763,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       rooms: ROOM_IDS.map((id, i) => ({
         id,
         at: NAME.at[id],
-        turn: id === "N" ? turn : 0,
+        turn: turns[i],
         up: up[i],
         lift: lifts[i],
         lit: Math.max(lit, dark * 0.35),
@@ -731,6 +776,7 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
       state,
       time,
       font,
+      party,
     });
     if (!done) drawn = "";
     if (!root.dataset.stage) root.dataset.stage = "ready";
@@ -840,10 +886,10 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
 
     if (kind === "letter") {
       if (Math.min(...up) < 0.95) return null;
-      const { view, wall } = ROOMS[id as RoomId];
+      const { wall } = ROOMS[id as RoomId];
+      const { middle, width: w, height: h } = boundsOf(id as RoomId, state);
       const s = lens.scale(wall);
-      const [w, h] = view.turn ? [view.height, view.width] : [view.width, view.height];
-      return { at: at(id as RoomId, view.middle, wall), w: w * s, h: h * s };
+      return { at: at(id as RoomId, middle, wall), w: w * s, h: h * s };
     }
 
     const ready = (room: RoomId) => up.every((n, i) => (ROOM_IDS[i] === room ? n > 0.9 : n < 0.5));
@@ -940,7 +986,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     const target = event.target as Element | null;
     if (target?.closest("a[href]")) depart();
     if (!look || target?.closest(`a, button, img, [data-spot], ${TEXT}`)) return;
-    crowd.startle(lens.toWorld([event.clientX, event.clientY]));
+    const under = (z = 0) => lens.toWorld([event.clientX, event.clientY], z);
+    if (!party?.click(under)) crowd.startle(under());
   };
   /** The keyboard also reaches things that don't show right now. The page goes to their place. */
   const focus = (event: FocusEvent) => {
@@ -995,6 +1042,8 @@ export function startStage(canvas: HTMLCanvasElement): Stage {
     root.removeEventListener("pointerleave", leave);
     delete root.dataset.stage;
     delete root.dataset.flying;
+    delete root.dataset.festival;
+    delete root.dataset.dusk;
     root.style.backgroundColor = "";
   }
 
